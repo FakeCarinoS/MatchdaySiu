@@ -136,6 +136,10 @@ harmony-app/
 
 > This repository contains no signing certificates or passwords. The `signingConfigs` block in `build-profile.json5` is local debug information only — remove it or replace it with placeholders before pushing to a public repository.
 
+### Download a build
+
+The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provides a debug-signed HAP (`MatchdaySiu-v0.1.1-debug.hap`) for quick testing only. For official distribution, rebuild in DevEco Studio with your own signing configuration.
+
 ## Permissions
 
 | Permission | Purpose |

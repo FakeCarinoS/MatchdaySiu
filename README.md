@@ -136,6 +136,10 @@ harmony-app/
 
 > 本仓库不包含任何签名证书或密码。`build-profile.json5` 中的 `signingConfigs` 仅为本地调试信息，提交到公开仓库前请删除或替换为占位值。
 
+### 下载体验包
+
+[Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) 页面提供调试签名 HAP（`MatchdaySiu-v0.1.1-debug.hap`），仅供测试体验；如需正式分发或上架，请使用自己的签名配置在 DevEco Studio 中重新构建。
+
 ## 权限说明
 
 | 权限 | 用途 |

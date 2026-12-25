@@ -1,0 +1,10 @@
+export const APP_NAME: string = 'Matchday Calendar';
+export const APP_NAME_ZH: string = '足球比赛日历';
+export const APP_VERSION: string = '0.1.1';
+export const APP_BUILD: string = '1001000';
+export const APP_AUTHOR: string = 'FakeCarinoS';
+export const APP_REPO_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu';
+export const APP_ISSUES_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu/issues';
+export const APP_RELEASES_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu/releases';
+export const APP_LICENSE: string = 'Apache License 2.0';
+export const APP_LICENSE_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu/blob/main/LICENSE';

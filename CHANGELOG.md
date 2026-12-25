@@ -29,6 +29,7 @@
 - 状态管理统一采用 `@ComponentV2` + `@ObservedV2` / `@Trace`。
 - 将 iCalendar 纯格式化逻辑拆分到 `service/IcsFormat.ets`，便于单元测试。
 - README 界面预览图更新为真机（HUAWEI Mate 60 Pro）最新版本截图，覆盖主页、赛程、比赛详情、排名、阵容、数据、俱乐部、动态与设置。
+- 完善“关于”页面：展示应用版本 / 构建号、数据快照版本与生成时间、赛程总数、数据来源、开源协议、作者、GitHub 项目地址、问题反馈、Releases 检查更新入口以及数据与版权声明；链接支持点击打开与长按复制。
 
 ### Known Limitations
 
