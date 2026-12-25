@@ -1,7 +1,7 @@
 {
   "name": "entry",
   "version": "1.0.0",
-  "description": "Main entry module of Matchday Calendar.",
+  "description": "Main entry module of MatchdaySiu.",
   "main": "",
   "author": "Sakuralkr",
   "license": "Apache-2.0",

@@ -1,6 +1,6 @@
 {
   "modelVersion": "6.1.0",
-  "description": "Matchday Calendar - a native HarmonyOS football fixtures, standings and club hub app.",
+  "description": "MatchdaySiu - a native HarmonyOS football fixtures, standings and club hub app.",
   "dependencies": {
   },
   "devDependencies": {

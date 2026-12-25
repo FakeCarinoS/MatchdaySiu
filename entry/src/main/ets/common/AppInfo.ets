@@ -1,5 +1,4 @@
-export const APP_NAME: string = 'Matchday Calendar';
-export const APP_NAME_ZH: string = '足球比赛日历';
+export const APP_NAME: string = 'MatchdaySiu';
 export const APP_VERSION: string = '0.1.1';
 export const APP_BUILD: string = '1001000';
 export const APP_AUTHOR: string = 'FakeCarinoS';

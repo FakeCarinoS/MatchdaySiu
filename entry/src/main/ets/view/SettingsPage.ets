@@ -20,7 +20,6 @@ import {
   APP_LICENSE,
   APP_LICENSE_URL,
   APP_NAME,
-  APP_NAME_ZH,
   APP_RELEASES_URL,
   APP_REPO_URL,
   APP_VERSION,
@@ -116,7 +115,7 @@ export struct SettingsPage {
       return;
     }
     const ok = await pushNotice(ctx, t('FC_tools 测试通知', 'FC_tools test notice'),
-      t('这是一条来自 MatchdayCalendar 的示例提醒。', 'A sample alert from MatchdayCalendar.'));
+      t('这是一条来自 MatchdaySiu 的示例提醒。', 'A sample alert from MatchdaySiu.'));
     this.toast(ok ? t('通知已发送', 'Notice sent') : t('未发送（权限未授予或处于免打扰）', 'Not sent (permission or quiet hours)'));
   }
 
@@ -1243,7 +1242,7 @@ export struct SettingsPage {
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.p().ink)
-            Text(`${APP_NAME_ZH} · HarmonyOS ${t('原生版', 'native')}`)
+            Text(`${t('HarmonyOS 原生版', 'HarmonyOS native')} · ${t('足球赛程与主队中心', 'football fixtures & club hub')}`)
               .fontSize(10)
               .fontColor(this.p().inkSoft)
             Text(`v${APP_VERSION} (${APP_BUILD})`)

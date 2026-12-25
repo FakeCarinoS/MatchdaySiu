@@ -1,6 +1,6 @@
 # Contributing / 参与贡献
 
-感谢你愿意参与改进 Matchday Calendar！提交 Issue 或 Pull Request 前请阅读以下约定。
+感谢你愿意参与改进 MatchdaySiu！提交 Issue 或 Pull Request 前请阅读以下约定。
 
 ## 开发环境
 

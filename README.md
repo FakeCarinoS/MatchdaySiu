@@ -1,4 +1,4 @@
-﻿# 足球比赛日历 · Matchday Calendar
+﻿# MatchdaySiu
 
 [简体中文](README.md) | [English](README_EN.md)
 

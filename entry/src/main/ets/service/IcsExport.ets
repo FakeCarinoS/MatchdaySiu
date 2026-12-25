@@ -8,7 +8,7 @@ export function buildIcsBody(s: AppStore, includePast: boolean): string {
   const lines: string[] = [];
   lines.push('BEGIN:VCALENDAR');
   lines.push('VERSION:2.0');
-  lines.push('PRODID:-//Matchday Calendar//HarmonyOS//CN');
+  lines.push('PRODID:-//MatchdaySiu//HarmonyOS//CN');
   lines.push('CALSCALE:GREGORIAN');
   const name = s.displayName(s.homeId);
   const matches = s.homeMatches;
@@ -66,7 +66,7 @@ export async function exportHomeIcs(s: AppStore, includePast: boolean): Promise<
   const body = buildIcsBody(s, includePast);
   try {
     const options = new picker.DocumentSaveOptions();
-    options.newFileNames = [`matchday-${s.homeId}.ics`];
+    options.newFileNames = [`MatchdaySiu-${s.homeId}.ics`];
     const documentPicker = new picker.DocumentViewPicker(ctx);
     const uris = await documentPicker.save(options);
     if (uris.length === 0) {

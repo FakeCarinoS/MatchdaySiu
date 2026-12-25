@@ -2,7 +2,7 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "Matchday Calendar · Football fixtures, standings, squads and club hub"
+      "value": "MatchdaySiu · Football fixtures, standings, squads and club hub"
     },
     {
       "name": "EntryAbility_desc",
@@ -10,7 +10,7 @@
     },
     {
       "name": "EntryAbility_label",
-      "value": "Matchday Calendar"
+      "value": "MatchdaySiu"
     },
     {
       "name": "calendar_reason",

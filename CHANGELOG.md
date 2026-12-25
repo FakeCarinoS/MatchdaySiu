@@ -26,6 +26,7 @@
 ### Changed
 
 - 从 Rust + egui 桌面版 `rust-app` 移植为原生 ArkTS + ArkUI 应用。
+- 应用品牌名称统一为 **MatchdaySiu**（覆盖应用名、关于页、系统日历账户、`.ics` 导出标识与文档；内部包名与配置键保持不变以兼容旧数据）。
 - 状态管理统一采用 `@ComponentV2` + `@ObservedV2` / `@Trace`。
 - 将 iCalendar 纯格式化逻辑拆分到 `service/IcsFormat.ets`，便于单元测试。
 - README 界面预览图更新为真机（HUAWEI Mate 60 Pro）最新版本截图，覆盖主页、赛程、比赛详情、排名、阵容、数据、俱乐部、动态与设置。

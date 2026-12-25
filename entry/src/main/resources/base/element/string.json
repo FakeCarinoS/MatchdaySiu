@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "足球比赛日历 · Matchday Calendar"
+      "value": "MatchdaySiu · 足球赛程、积分榜、阵容、主队数据与新闻"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "足球比赛日历，五大联赛与欧冠赛程、积分榜、阵容、主队数据与新闻"
+      "value": "MatchdaySiu，五大联赛与欧冠赛程、积分榜、阵容、主队数据与新闻"
     },
     {
       "name": "EntryAbility_label",
-      "value": "足球比赛日历"
+      "value": "MatchdaySiu"
     },
     {
       "name": "calendar_reason",

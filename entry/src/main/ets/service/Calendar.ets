@@ -5,9 +5,9 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 
 const DOMAIN: number = 0xA0000;
 const ACCOUNT: calendarManager.CalendarAccount = {
-  name: 'MatchdayCalendar',
+  name: 'MatchdaySiu',
   type: calendarManager.CalendarType.LOCAL,
-  displayName: '足球比赛日历',
+  displayName: 'MatchdaySiu',
 };
 
 export interface McCalendarEvent {
