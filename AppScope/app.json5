@@ -1,7 +1,7 @@
 {
   "app": {
     "bundleName": "com.fctools.matchday",
-    "vendor": "example",
+    "vendor": "FakeCarinoS",
     "versionCode": 1001000,
     "versionName": "0.1.1",
     "icon": "$media:layered_image",

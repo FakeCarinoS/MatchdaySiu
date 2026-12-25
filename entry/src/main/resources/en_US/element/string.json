@@ -1,0 +1,20 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "Matchday Calendar · Football fixtures, standings, squads and club hub"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "Football fixtures for the top five European leagues and the Champions League, standings, squads, team data and news"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "Matchday Calendar"
+    },
+    {
+      "name": "calendar_reason",
+      "value": "Add home team matches to the system calendar and set kick-off reminders"
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security issue
+    url: https://github.com/FakeCarinoS/MatchdaySiu/security
+    about: 请勿在公开 Issue 中报告安全漏洞

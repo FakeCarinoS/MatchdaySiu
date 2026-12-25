@@ -2,20 +2,24 @@
 
 [简体中文](README.md) | [English](README_EN.md)
 
-[![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](#)
-[![Language](https://img.shields.io/badge/Language-ArkTS-blue)](#)
-[![UI](https://img.shields.io/badge/UI-ArkUI-green)](#)
-[![API](https://img.shields.io/badge/API-26-informational)](#)
-[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](#license)
+[![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Version](https://img.shields.io/badge/Version-0.1.1-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
+[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues plus the Champions League, works fully offline, can refresh live data from ESPN, and exports your club's fixtures to an `.ics` calendar.
 
-<!--
-Screenshots (recommended): put phone/tablet captures into docs/screenshots/, uncomment the table and remove this note.
-| Fixtures | Standings | Squad | Settings |
-|:---:|:---:|:---:|:---:|
-| ![](docs/screenshots/fixtures.png) | ![](docs/screenshots/standings.png) | ![](docs/screenshots/squad.png) | ![](docs/screenshots/settings.png) |
--->
+## Screenshots
+
+| Fixtures | Match details | Standings |
+|:---:|:---:|:---:|
+| ![Fixtures](docs/screenshots/fixtures.jpg) | ![Match details](docs/screenshots/match-detail.jpg) | ![Standings](docs/screenshots/standings.jpg) |
+
+| Squad | News | Settings |
+|:---:|:---:|:---:|
+| ![Squad](docs/screenshots/squad.jpg) | ![News](docs/screenshots/news.jpg) | ![Settings](docs/screenshots/settings.jpg) |
 
 ## Table of Contents
 
@@ -28,6 +32,7 @@ Screenshots (recommended): put phone/tablet captures into docs/screenshots/, unc
 - [Permissions](#permissions)
 - [Data Notes](#data-notes)
 - [Differences from the Desktop Version](#differences-from-the-desktop-version)
+- [Related Docs](#related-docs)
 - [Contributing](#contributing)
 - [Disclaimer](#disclaimer)
 - [License](#license)
@@ -107,8 +112,8 @@ harmony-app/
 1. **Clone the repository**
 
    ```bash
-   git clone <your-repo-url> matchday-calendar
-   cd matchday-calendar
+   git clone https://github.com/FakeCarinoS/MatchdaySiu.git
+   cd MatchdaySiu
    ```
 
 2. **Open in DevEco Studio**
@@ -148,6 +153,15 @@ harmony-app/
 - Football-Data.org and TheSportsDB are not integrated yet; only ESPN and an ESPN mirror are supported (explained in Settings).
 - Desktop-only options such as custom fonts, per-page theme overrides and icon skins are not ported.
 - Match details use a bottom modal sheet (`bindSheet`) instead of the desktop dockable sidebar.
+
+## Related Docs
+
+- [Architecture](docs/ARCHITECTURE.md) (Chinese)
+- [Data notes](docs/DATA.md) (Chinese)
+- [Changelog](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md)
+- [Security policy](SECURITY.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 
 ## Contributing
 

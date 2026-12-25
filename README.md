@@ -2,20 +2,24 @@
 
 [简体中文](README.md) | [English](README_EN.md)
 
-[![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](#)
-[![Language](https://img.shields.io/badge/Language-ArkTS-blue)](#)
-[![UI](https://img.shields.io/badge/UI-ArkUI-green)](#)
-[![API](https://img.shields.io/badge/API-26-informational)](#)
-[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](#license)
+[![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Version](https://img.shields.io/badge/Version-0.1.1-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
+[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 一款原生 HarmonyOS（ArkTS + ArkUI）足球赛程与主队数据中心，移植自同作者的 Rust + egui 桌面版 `rust-app`。内置五大联赛 + 欧冠本赛季完整赛程快照，离线即可查看赛程、积分榜、阵容、球队数据、俱乐部资料与新闻，也可联网刷新 ESPN 实时数据，并将关注球队的赛程导出为 `.ics` 日历。
 
-<!--
-界面预览（推荐）：把手机/平板截图放到 docs/screenshots/ 后取消注释，并删除此提示。
-| 赛程日历 | 赛事排名 | 主队阵容 | 设置中心 |
-|:---:|:---:|:---:|:---:|
-| ![](docs/screenshots/fixtures.png) | ![](docs/screenshots/standings.png) | ![](docs/screenshots/squad.png) | ![](docs/screenshots/settings.png) |
--->
+## 界面预览
+
+| 赛程日历 | 比赛详情 | 赛事排名 |
+|:---:|:---:|:---:|
+| ![赛程日历](docs/screenshots/fixtures.jpg) | ![比赛详情](docs/screenshots/match-detail.jpg) | ![赛事排名](docs/screenshots/standings.jpg) |
+
+| 主队阵容 | 主队动态 | 设置中心 |
+|:---:|:---:|:---:|
+| ![主队阵容](docs/screenshots/squad.jpg) | ![主队动态](docs/screenshots/news.jpg) | ![设置中心](docs/screenshots/settings.jpg) |
 
 ## 目录
 
@@ -28,6 +32,7 @@
 - [权限说明](#权限说明)
 - [数据说明](#数据说明)
 - [与桌面版的差异](#与桌面版的差异)
+- [相关文档](#相关文档)
 - [参与贡献](#参与贡献)
 - [免责声明](#免责声明)
 - [许可证](#许可证)
@@ -107,8 +112,8 @@ harmony-app/
 1. **获取代码**
 
    ```bash
-   git clone <your-repo-url> matchday-calendar
-   cd matchday-calendar
+   git clone https://github.com/FakeCarinoS/MatchdaySiu.git
+   cd MatchdaySiu
    ```
 
 2. **在 DevEco Studio 中打开**
@@ -148,6 +153,15 @@ harmony-app/
 - Football-Data.org 与 TheSportsDB 数据源暂未接入，仅支持 ESPN 与 ESPN 镜像（设置中有说明）。
 - 字体自定义、按页面主题覆盖、图标皮肤等桌面专属设置未移植。
 - 赛程详情使用底部半模态面板（`bindSheet`）呈现，不含桌面版的可停靠侧栏。
+
+## 相关文档
+
+- [架构说明](docs/ARCHITECTURE.md)
+- [数据说明](docs/DATA.md)
+- [更新日志](CHANGELOG.md)
+- [贡献指南](CONTRIBUTING.md)
+- [安全策略](SECURITY.md)
+- [行为准则](CODE_OF_CONDUCT.md)
 
 ## 参与贡献
 

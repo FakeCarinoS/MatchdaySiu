@@ -1,0 +1,45 @@
+name: Repository Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON files
+        run: |
+          python3 - <<'PY'
+          import json, pathlib, sys
+          skip = {'node_modules', 'oh_modules', 'build', '.hvigor', '.git', '.deveco', '.homegraph'}
+          errors = []
+          for p in pathlib.Path('.').rglob('*.json'):
+              if any(part in skip for part in p.parts):
+                  continue
+              try:
+                  json.loads(p.read_text(encoding='utf-8-sig'))
+              except Exception as e:
+                  errors.append(f'{p}: {e}')
+          if errors:
+              print('\n'.join(errors))
+              sys.exit(1)
+          print('JSON files OK')
+          PY
+      - name: Guard against secrets and local artifacts
+        run: |
+          python3 - <<'PY'
+          import subprocess, sys
+          files = subprocess.check_output(['git', 'ls-files'], text=True).splitlines()
+          forbidden = [f for f in files if f.startswith(('.deveco/', '.homegraph/')) or f.endswith(('.p12', '.cer', '.p7b', '.csr'))]
+          if forbidden:
+              print('Forbidden files tracked:', forbidden)
+              sys.exit(1)
+          profile = open('build-profile.json5', encoding='utf-8').read()
+          if 'storePassword' in profile or 'keyPassword' in profile:
+              print('build-profile.json5 contains signing passwords')
+              sys.exit(1)
+          print('Repository hygiene OK')
+          PY
