@@ -16,6 +16,9 @@ import { askExportScope, exportHomeIcs } from '../service/IcsExport';
 import {
   APP_AUTHOR,
   APP_BUILD,
+  APP_DESIGN_PROJECT,
+  APP_DESIGN_URL,
+  APP_DESIGNER,
   APP_ISSUES_URL,
   APP_LICENSE,
   APP_LICENSE_URL,
@@ -1289,6 +1292,8 @@ export struct SettingsPage {
           .fontColor(this.p().ink)
           .width('100%')
         this.aboutRow(t('作者', 'Author'), APP_AUTHOR)
+        this.aboutLink(t('界面与交互设计参考', 'UI & interaction design reference'),
+          `${APP_DESIGNER} · ${APP_DESIGN_PROJECT}`, APP_DESIGN_URL)
         this.aboutLink(t('项目地址', 'Repository'), APP_REPO_URL, APP_REPO_URL)
         this.aboutLink(t('问题反馈', 'Issues'), APP_ISSUES_URL, APP_ISSUES_URL)
         this.aboutLink(t('检查更新', 'Releases'), APP_RELEASES_URL, APP_RELEASES_URL)
@@ -1312,6 +1317,10 @@ export struct SettingsPage {
         .fontColor(this.p().inkSoft)
       Text(t('球队名称、队徽、联赛标志、球员照片与新闻内容版权归 ESPN、各俱乐部、联赛及相关权利人所有，本应用仅用于学习与个人使用。',
         'Team names, crests, league logos, player photos and news remain the property of ESPN, clubs, leagues and their rights holders. This app is for learning and personal use only.'))
+        .fontSize(10)
+        .fontColor(this.p().muted)
+      Text(t('界面与交互设计参考自 HyperPML 的 MatchdaySiuuu（HTML 版），感谢原作者的工作。',
+        'UI and interaction design are inspired by MatchdaySiuuu (HTML version) by HyperPML. Many thanks to the original author.'))
         .fontSize(10)
         .fontColor(this.p().muted)
       Text(t('本应用为学习与个人使用项目，数据可能随赛季更新而变化。',

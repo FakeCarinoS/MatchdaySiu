@@ -37,6 +37,7 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 - [Data Notes](#data-notes)
 - [Differences from the Desktop Version](#differences-from-the-desktop-version)
 - [Related Docs](#related-docs)
+- [Acknowledgements](#acknowledgements)
 - [Contributing](#contributing)
 - [Disclaimer](#disclaimer)
 - [License](#license)
@@ -170,6 +171,12 @@ The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provide
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)
+
+## Acknowledgements
+
+- The UI and interaction design are inspired by [MatchdaySiuuu](https://github.com/HyperPML/MatchdaySiuuu) (HTML version) by [HyperPML](https://github.com/HyperPML). Many thanks to the original author.
+- The original project has not been published yet; the link above points to the author's repository. This project is an independent HarmonyOS (ArkTS + ArkUI) implementation.
+- Data source: public ESPN pages and endpoints; see [Disclaimer](#disclaimer).
 
 ## Contributing
 

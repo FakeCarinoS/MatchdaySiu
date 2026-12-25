@@ -37,6 +37,7 @@
 - [数据说明](#数据说明)
 - [与桌面版的差异](#与桌面版的差异)
 - [相关文档](#相关文档)
+- [致谢](#致谢)
 - [参与贡献](#参与贡献)
 - [免责声明](#免责声明)
 - [许可证](#许可证)
@@ -170,6 +171,12 @@ harmony-app/
 - [贡献指南](CONTRIBUTING.md)
 - [安全策略](SECURITY.md)
 - [行为准则](CODE_OF_CONDUCT.md)
+
+## 致谢
+
+- 界面与交互设计参考自 [HyperPML](https://github.com/HyperPML) 的 [MatchdaySiuuu](https://github.com/HyperPML/MatchdaySiuuu)（HTML 版），感谢原作者的设计与工作。
+- 原项目目前尚未公开上传，以上链接为原作者仓库地址；本项目为独立的 HarmonyOS（ArkTS + ArkUI）实现。
+- 数据来源：ESPN 公开页面与接口，详见[免责声明](#免责声明)。
 
 ## 参与贡献
 
