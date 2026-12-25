@@ -13,13 +13,17 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 
 ## Screenshots
 
-| Fixtures | Match details | Standings |
+| Home | Fixtures | Match details |
 |:---:|:---:|:---:|
-| ![Fixtures](docs/screenshots/fixtures.jpg) | ![Match details](docs/screenshots/match-detail.jpg) | ![Standings](docs/screenshots/standings.jpg) |
+| ![Home](docs/screenshots/home.jpg) | ![Fixtures](docs/screenshots/fixtures.jpg) | ![Match details](docs/screenshots/match-detail.jpg) |
 
-| Squad | News | Settings |
+| Standings | Squad | Team data |
 |:---:|:---:|:---:|
-| ![Squad](docs/screenshots/squad.jpg) | ![News](docs/screenshots/news.jpg) | ![Settings](docs/screenshots/settings.jpg) |
+| ![Standings](docs/screenshots/standings.jpg) | ![Squad](docs/screenshots/squad.jpg) | ![Team data](docs/screenshots/teamdata.jpg) |
+
+| Club | News | Settings |
+|:---:|:---:|:---:|
+| ![Club](docs/screenshots/club.jpg) | ![News](docs/screenshots/news.jpg) | ![Settings](docs/screenshots/settings.jpg) |
 
 ## Table of Contents
 

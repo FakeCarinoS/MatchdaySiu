@@ -13,13 +13,17 @@
 
 ## 界面预览
 
-| 赛程日历 | 比赛详情 | 赛事排名 |
+| 主页 | 赛程日历 | 比赛详情 |
 |:---:|:---:|:---:|
-| ![赛程日历](docs/screenshots/fixtures.jpg) | ![比赛详情](docs/screenshots/match-detail.jpg) | ![赛事排名](docs/screenshots/standings.jpg) |
+| ![主页](docs/screenshots/home.jpg) | ![赛程日历](docs/screenshots/fixtures.jpg) | ![比赛详情](docs/screenshots/match-detail.jpg) |
 
-| 主队阵容 | 主队动态 | 设置中心 |
+| 赛事排名 | 主队阵容 | 主队数据 |
 |:---:|:---:|:---:|
-| ![主队阵容](docs/screenshots/squad.jpg) | ![主队动态](docs/screenshots/news.jpg) | ![设置中心](docs/screenshots/settings.jpg) |
+| ![赛事排名](docs/screenshots/standings.jpg) | ![主队阵容](docs/screenshots/squad.jpg) | ![主队数据](docs/screenshots/teamdata.jpg) |
+
+| 主队信息 | 主队动态 | 设置中心 |
+|:---:|:---:|:---:|
+| ![主队信息](docs/screenshots/club.jpg) | ![主队动态](docs/screenshots/news.jpg) | ![设置中心](docs/screenshots/settings.jpg) |
 
 ## 目录
 
