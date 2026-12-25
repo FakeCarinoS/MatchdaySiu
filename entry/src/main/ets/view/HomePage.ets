@@ -1,0 +1,806 @@
+import { AppStore, HOME_CARDS, store } from '../model/Store';
+import { McLeader, McMatch, McPlayer, McStandingRow } from '../model/Types';
+import { McPalette, withAlpha } from '../common/Theme';
+import { compLabel, moduleLabel, t, weekLabel } from '../common/I18n';
+import { moduleIcon } from '../common/Icons';
+import { scrollBarState } from '../common/Responsive';
+import { ClubHero } from './ClubHero';
+import { askExportScope, exportHomeIcs } from '../service/IcsExport';
+
+@ComponentV2
+export struct HomePage {
+  @Local s: AppStore = store();
+  @Local edit: boolean = false;
+  @Local cdText: string = '';
+  private timer: number = -1;
+
+  aboutToAppear(): void {
+    this.tick();
+    this.timer = setInterval(() => {
+      this.tick();
+    }, 1000);
+  }
+
+  aboutToDisappear(): void {
+    if (this.timer >= 0) {
+      clearInterval(this.timer);
+      this.timer = -1;
+    }
+  }
+
+  private p(): McPalette {
+    return this.s.themePalette();
+  }
+
+  private async exportIcs(): Promise<void> {
+    askExportScope(this.getUIContext(), (includePast: boolean) => {
+      this.runExport(includePast);
+    });
+  }
+
+  private async runExport(includePast: boolean): Promise<void> {
+    const result = await exportHomeIcs(this.s, includePast);
+    const message = result === 'ok' ? t('日历已导出', 'Calendar exported')
+      : (result === 'cancel' ? t('导出已取消', 'Export cancelled') : t('导出失败', 'Export failed'));
+    this.getUIContext().getPromptAction().showToast({ message: message });
+  }
+
+  private tick(): void {
+    const m = this.s.homeUpcoming();
+    if (m === undefined) {
+      this.cdText = '';
+      return;
+    }
+    const start = Date.parse(m.start_utc ?? '');
+    if (Number.isNaN(start)) {
+      this.cdText = t('时间待确认', 'TBD');
+      return;
+    }
+    const diff = start - Date.now();
+    if (diff <= 0) {
+      this.cdText = t('即将开始', 'Starting');
+      return;
+    }
+    const minutes = Math.floor(diff / 60000);
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+    if (days >= 1) {
+      this.cdText = `${days}${t(' 天 ', 'd ')}${hours}${t(' 小时', 'h')}`;
+      return;
+    }
+    const mins = minutes % 60;
+    const secs = Math.floor((diff % 60000) / 1000);
+    this.cdText = `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  }
+
+  private cardTitle(key: string): string {
+    if (key === 'next') {
+      return t('下一场', 'Next match');
+    }
+    if (key === 'last') {
+      return t('最近战报', 'Last result');
+    }
+    if (key === 'standing') {
+      return t('积分摘要', 'Table');
+    }
+    if (key === 'scorers') {
+      return t('射手 / 助攻', 'Leaders');
+    }
+    if (key === 'squad') {
+      return t('阵容迷你图', 'Mini squad');
+    }
+    return t('快捷入口', 'Shortcuts');
+  }
+
+  private move(key: string, step: number): void {
+    const list = this.s.homeCardList();
+    const at = list.indexOf(key);
+    if (at < 0) {
+      return;
+    }
+    this.getUIContext().animateTo({ duration: 220, curve: Curve.FastOutSlowIn }, () => {
+      this.s.homeCardMove(at, at + step);
+    });
+  }
+
+  private leadersOf(category: string): McLeader[] {
+    const stats = this.s.teamStats(this.s.homeId);
+    if (stats === undefined) {
+      return [];
+    }
+    const map = stats.leaders ?? {};
+    return (map[category] ?? []).slice(0, 3);
+  }
+
+  private tableRows(): McStandingRow[] {
+    const rows = this.s.standings(this.s.leagueOfHome());
+    const out: McStandingRow[] = [];
+    for (let i = 0; i < rows.length && i < 5; i++) {
+      out.push(rows[i]);
+    }
+    for (let i = 0; i < rows.length; i++) {
+      if ((rows[i].team_id ?? '') === this.s.homeId) {
+        if (out.indexOf(rows[i]) < 0) {
+          out.push(rows[i]);
+        }
+        break;
+      }
+    }
+    return out;
+  }
+
+  private lastLine(): string {
+    const m = this.s.homeLastResult();
+    if (m === undefined) {
+      return '';
+    }
+    const comp = (m.competition_name ?? '').length > 0
+      ? (m.competition_name ?? '')
+      : compLabel(m.competition ?? '');
+    const venue = m.home?.id === this.s.homeId ? t('主场', 'Home') : t('客场', 'Away');
+    return `${m.date_cst ?? ''} · ${comp} · ${venue}`;
+  }
+
+  private resultText(): string {
+    const m = this.s.homeLastResult();
+    if (m === undefined) {
+      return '';
+    }
+    const r = this.resultOf(m);
+    return r > 0 ? t('胜', 'W') : (r < 0 ? t('负', 'L') : t('平', 'D'));
+  }
+
+  private resultTint(): string {
+    const m = this.s.homeLastResult();
+    if (m === undefined) {
+      return '';
+    }
+    const r = this.resultOf(m);
+    return r > 0 ? '#2E9E6B' : (r < 0 ? '#C0392B' : '#8A8F98');
+  }
+
+  private resultOf(m: McMatch): number {
+    const mine = m.home?.id === this.s.homeId ? (m.home_score ?? 0) : (m.away_score ?? 0);
+    const other = m.home?.id === this.s.homeId ? (m.away_score ?? 0) : (m.home_score ?? 0);
+    if (mine > other) {
+      return 1;
+    }
+    return mine < other ? -1 : 0;
+  }
+
+  @Builder
+  cardHead(icon: string, title: string, trailing: string, tint: string) {
+    Row({ space: 6 }) {
+      SymbolGlyph(moduleIcon(icon, true))
+        .fontSize(14)
+        .fontColor([this.p().accent])
+      Text(title)
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.p().ink)
+        .maxLines(1)
+      Blank()
+      if (trailing.length > 0) {
+        Text(trailing)
+          .fontSize(10)
+          .fontColor(tint.length > 0 ? Color.White : this.p().accent)
+          .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+          .backgroundColor(tint.length > 0 ? tint : this.p().accentSoft)
+          .borderRadius(8)
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
+  blank(text: string) {
+    Column({ space: 6 }) {
+      Text(text)
+        .fontSize(12)
+        .fontColor(this.p().muted)
+        .textAlign(TextAlign.Center)
+    }
+    .width('100%')
+    .padding(18)
+  }
+
+  @Builder
+  nextCard() {
+    Column({ space: 10 }) {
+      this.cardHead('fixtures', t('下一场 · 主队', 'Next match'), compLabel(this.s.leagueOfHome()), '')
+
+      if (this.s.homeUpcoming() !== undefined) {
+        Row({ space: 8 }) {
+          Column({ space: 2 }) {
+            Text(this.s.homeUpcoming()?.date_cst ?? '')
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.p().ink)
+            Text(`${weekLabel(this.s.homeUpcoming()?.weekday_cst ?? 0)} · ${this.s.homeUpcoming()?.time_cst ?? ''}`)
+              .fontSize(10)
+              .fontColor(this.p().muted)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+
+          Text(this.cdText)
+            .fontSize(12)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Color.White)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+            .backgroundColor(this.p().accent)
+            .borderRadius(10)
+        }
+        .width('100%')
+
+        Row({ space: 10 }) {
+          Column({ space: 4 }) {
+            Image($rawfile(this.s.logoPath(this.s.homeUpcoming()?.home?.id ?? '')))
+              .sourceSize({ width: 96, height: 96 })
+              .width(30)
+              .height(30)
+              .objectFit(ImageFit.Contain)
+            Text(this.s.teamLabel(this.s.homeUpcoming()?.home ?? { id: '', name: '' }))
+              .fontSize(11)
+              .fontColor(this.p().ink)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Center)
+
+          Text('VS')
+            .fontSize(11)
+            .fontColor(this.p().muted)
+
+          Column({ space: 4 }) {
+            Image($rawfile(this.s.logoPath(this.s.homeUpcoming()?.away?.id ?? '')))
+              .sourceSize({ width: 96, height: 96 })
+              .width(30)
+              .height(30)
+              .objectFit(ImageFit.Contain)
+            Text(this.s.teamLabel(this.s.homeUpcoming()?.away ?? { id: '', name: '' }))
+              .fontSize(11)
+              .fontColor(this.p().ink)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .layoutWeight(1)
+          .alignItems(HorizontalAlign.Center)
+        }
+        .width('100%')
+        .padding({ top: 2, bottom: 2 })
+
+        Row({ space: 12 }) {
+          Text(t('查看完整赛程 →', 'Open fixtures →'))
+            .fontSize(11)
+            .fontColor(this.p().accent)
+            .onClick(() => {
+              this.s.module = 'fixtures';
+            })
+          Blank()
+          Row({ space: 5 }) {
+            SymbolGlyph($r('sys.symbol.calendar'))
+              .fontSize(12)
+              .fontColor([this.p().accent])
+            Text(t('导出日历', 'Export .ics'))
+              .fontSize(11)
+              .fontColor(this.p().accent)
+          }
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+          .backgroundColor(this.p().accentSoft)
+          .borderRadius(10)
+          .onClick(() => {
+            this.exportIcs();
+          })
+        }
+        .width('100%')
+      } else {
+        this.blank(t('暂无未开赛的比赛', 'No upcoming matches'))
+      }
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  lastCard() {
+    Column({ space: 8 }) {
+      this.cardHead('standings', t('最近战报', 'Last result'), this.resultText(), this.resultTint())
+
+      if (this.s.homeLastResult() !== undefined) {
+        Row({ space: 8 }) {
+          Text(this.s.teamLabel(this.s.homeLastResult()?.home ?? { id: '', name: '' }))
+            .fontSize(11)
+            .fontColor(this.p().inkSoft)
+            .layoutWeight(1)
+            .textAlign(TextAlign.End)
+            .maxLines(1)
+          Text(`${this.s.homeLastResult()?.home_score ?? 0} : ${this.s.homeLastResult()?.away_score ?? 0}`)
+            .fontSize(18)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.p().ink)
+          Text(this.s.teamLabel(this.s.homeLastResult()?.away ?? { id: '', name: '' }))
+            .fontSize(11)
+            .fontColor(this.p().inkSoft)
+            .layoutWeight(1)
+            .maxLines(1)
+        }
+        .width('100%')
+
+        Text(this.lastLine())
+          .fontSize(10)
+          .fontColor(this.p().muted)
+      } else {
+        this.blank(t('暂无已结束的比赛', 'No finished matches yet'))
+      }
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  standingCard() {
+    Column({ space: 6 }) {
+      this.cardHead('standings', t('积分摘要', 'Table'), compLabel(this.s.leagueOfHome()), '')
+
+      ForEach(this.tableRows(), (row: McStandingRow) => {
+        Row({ space: 8 }) {
+          Text(`${row.rank ?? '-'}`)
+            .fontSize(11)
+            .fontColor((row.team_id ?? '') === this.s.homeId ? this.p().accent : this.p().muted)
+            .width(16)
+          Text(this.s.displayName(row.team_id ?? ''))
+            .fontSize(12)
+            .fontWeight((row.team_id ?? '') === this.s.homeId ? FontWeight.Bold : FontWeight.Normal)
+            .fontColor(this.p().ink)
+            .layoutWeight(1)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(`${row.pts ?? 0}`)
+            .fontSize(12)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.p().ink)
+        }
+        .width('100%')
+        .padding({ top: 3, bottom: 3 })
+        .backgroundColor((row.team_id ?? '') === this.s.homeId ? withAlpha(this.p().accent, 0.1) : Color.Transparent)
+        .borderRadius(6)
+      }, (row: McStandingRow) => `${row.rank ?? ''}-${row.team_id ?? ''}`)
+
+      Text(t('查看完整积分榜 →', 'Open standings →'))
+        .fontSize(11)
+        .fontColor(this.p().accent)
+        .onClick(() => {
+          this.s.module = 'standings';
+        })
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  leaderList(title: string, rows: McLeader[]) {
+    Column({ space: 4 }) {
+      Text(title)
+        .fontSize(10)
+        .fontColor(this.p().muted)
+      if (rows.length === 0) {
+        Text('-')
+          .fontSize(11)
+          .fontColor(this.p().muted)
+      }
+      ForEach(rows, (item: McLeader) => {
+        Row({ space: 6 }) {
+          Text(`${item.jersey ?? ''}`)
+            .fontSize(10)
+            .fontColor(this.p().accent)
+            .width(18)
+          Text(this.s.playerName(item.id ?? '', item.name ?? ''))
+            .fontSize(11)
+            .fontColor(this.p().ink)
+            .layoutWeight(1)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text(`${item.value ?? 0}`)
+            .fontSize(11)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.p().accent)
+        }
+        .width('100%')
+      }, (item: McLeader) => `${title}-${item.id ?? ''}`)
+    }
+    .alignItems(HorizontalAlign.Start)
+    .layoutWeight(1)
+  }
+
+  @Builder
+  scorersCard() {
+    Column({ space: 8 }) {
+      this.cardHead('teamdata', t('射手 / 助攻 Top3', 'Goals / assists leaders'), '', '')
+      Row({ space: 14 }) {
+        this.leaderList(t('进球', 'Goals'), this.leadersOf('goals'))
+        Divider().vertical(true).height(56).color(this.s.edgeColor())
+        this.leaderList(t('助攻', 'Assists'), this.leadersOf('assists'))
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  private photoOf(p: McPlayer): string {
+    return this.s.photoUrl(p.photo_id ?? '');
+  }
+
+  private pxOf(p: McPlayer): number {
+    const x = p.x ?? 50;
+    return x < 8 ? 8 : (x > 92 ? 92 : x);
+  }
+
+  private pyOf(p: McPlayer): number {
+    const y = p.y ?? 50;
+    return y < 14 ? 14 : (y > 88 ? 88 : y);
+  }
+
+  private starters(): McPlayer[] {
+    const squad = this.s.squad(this.s.homeId);
+    if (squad === undefined) {
+      return [];
+    }
+    return squad.common_starters ?? [];
+  }
+
+  @Builder
+  squadCard() {
+    Column({ space: 8 }) {
+      this.cardHead('squad', t('阵容迷你图', 'Mini squad'), this.s.squad(this.s.homeId)?.common_formation ?? '', '')
+
+      if (this.starters().length === 0) {
+        this.blank(t('暂无阵容数据', 'No squad data'))
+      } else {
+        Stack({ alignContent: Alignment.TopStart }) {
+          Column()
+            .width('100%')
+            .height(176)
+            .borderRadius(12)
+            .linearGradient({
+              angle: 180,
+              colors: [['#1F6B45', 0.0], ['#14432F', 1.0]],
+            })
+          Column()
+            .width('86%')
+            .height(150)
+            .border({ width: 1, color: withAlpha('#FFFFFF', 0.18) })
+            .borderRadius(6)
+            .position({ x: '7%', y: 13 })
+          Column()
+            .width('86%')
+            .height(1)
+            .backgroundColor(withAlpha('#FFFFFF', 0.16))
+            .position({ x: '7%', y: 88 })
+          ForEach(this.starters(), (p: McPlayer) => {
+            Column({ space: 2 }) {
+              Stack({ alignContent: Alignment.BottomEnd }) {
+                if (this.photoOf(p).length > 0) {
+                  Image(this.photoOf(p))
+                    .sourceSize({ width: 96, height: 96 })
+                    .width(26)
+                    .height(26)
+                    .borderRadius(13)
+                    .objectFit(ImageFit.Cover)
+                    .border({ width: 1.5, color: withAlpha('#FFFFFF', 0.85) })
+                } else {
+                  Text(this.s.playerShort(p.id ?? '', p.name ?? '').substring(0, 1))
+                    .width(26)
+                    .height(26)
+                    .fontSize(10)
+                    .textAlign(TextAlign.Center)
+                    .fontColor('#1E2B24')
+                    .backgroundColor(withAlpha('#FFFFFF', 0.92))
+                    .borderRadius(13)
+                }
+                Text(`${p.jersey ?? ''}`)
+                  .fontSize(6)
+                  .fontColor(Color.White)
+                  .padding({ left: 2, right: 2 })
+                  .backgroundColor(withAlpha('#000000', 0.6))
+                  .borderRadius(5)
+              }
+              .width(26)
+              .height(26)
+            }
+            .width(34)
+            .alignItems(HorizontalAlign.Center)
+            .position({ x: `${this.pxOf(p)}%`, y: `${this.pyOf(p)}%` })
+            .markAnchor({ x: '50%', y: '50%' })
+          }, (p: McPlayer) => `mini-${p.id ?? ''}`)
+        }
+        .width('100%')
+        .height(176)
+        .onClick(() => {
+          this.s.module = 'squad';
+        })
+      }
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  quickItem(key: string) {
+    Column({ space: 4 }) {
+      SymbolGlyph(moduleIcon(key, true))
+        .fontSize(18)
+        .fontColor([this.p().accent])
+
+      Text(moduleLabel(key))
+        .fontSize(10)
+        .fontColor(this.p().inkSoft)
+        .maxLines(1)
+
+      if (this.edit) {
+        Text(t('隐藏', 'Hide'))
+          .fontSize(8)
+          .fontColor(this.p().muted)
+      }
+    }
+    .layoutWeight(1)
+    .padding({ top: 10, bottom: this.edit ? 6 : 10 })
+    .borderRadius(12)
+    .backgroundColor(withAlpha(this.p().card, 0.5))
+    .border({ width: this.edit ? 1 : 0, color: this.p().line })
+    .onClick(() => {
+      if (this.edit) {
+        this.s.quickToggle(key);
+        return;
+      }
+      this.s.module = key;
+    })
+  }
+
+  private quickRows(): string[][] {
+    const keys = this.s.quickVisible();
+    const rows: string[][] = [];
+    for (let i = 0; i < keys.length; i += 3) {
+      const row: string[] = [];
+      for (let j = i; j < i + 3 && j < keys.length; j++) {
+        row.push(keys[j]);
+      }
+      rows.push(row);
+    }
+    return rows;
+  }
+
+  @Builder
+  quickCard() {
+    Column({ space: 8 }) {
+      this.cardHead('home', t('快捷入口', 'Shortcuts'), this.edit ? t('点选可隐藏', 'Tap to hide') : '', '')
+
+      ForEach(this.quickRows(), (row: string[], index: number) => {
+        Row({ space: 8 }) {
+          ForEach(row, (key: string) => {
+            this.quickItem(key)
+          }, (key: string) => `q-${key}`)
+          if (row.length < 3) {
+            Blank().layoutWeight(3 - row.length)
+          }
+        }
+        .width('100%')
+      }, (row: string[], index: number) => `qrow-${index}-${row.length}`)
+
+      if (this.edit && this.s.quickHiddenKeys().length > 0) {
+        Text(t('已隐藏', 'Hidden'))
+          .fontSize(9)
+          .fontColor(this.p().muted)
+          .width('100%')
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.s.quickHiddenKeys(), (key: string) => {
+            Row({ space: 4 }) {
+              SymbolGlyph(moduleIcon(key, true))
+                .fontSize(11)
+                .fontColor([this.p().muted])
+              Text(moduleLabel(key))
+                .fontSize(9)
+                .fontColor(this.p().muted)
+            }
+            .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+            .backgroundColor(this.p().chip)
+            .borderRadius(10)
+            .margin({ right: 6, bottom: 6 })
+            .onClick(() => {
+              this.s.quickToggle(key);
+            })
+          }, (key: string) => `qhid-${key}`)
+        }
+        .width('100%')
+      }
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: this.edit ? 1 : 1, color: this.edit ? withAlpha(this.p().accent, 0.45) : this.s.edgeColor() })
+  }
+
+  @Builder
+  editBar(key: string) {
+    Row({ space: 6 }) {
+      Blank().layoutWeight(1)
+      Text('↑')
+        .fontSize(13)
+        .fontColor('#FFFFFF')
+        .textAlign(TextAlign.Center)
+        .width(30)
+        .height(24)
+        .backgroundColor(withAlpha('#000000', 0.55))
+        .borderRadius(8)
+        .onClick(() => {
+          this.move(key, -1);
+        })
+      Text('↓')
+        .fontSize(13)
+        .fontColor('#FFFFFF')
+        .textAlign(TextAlign.Center)
+        .width(30)
+        .height(24)
+        .backgroundColor(withAlpha('#000000', 0.55))
+        .borderRadius(8)
+        .onClick(() => {
+          this.move(key, 1);
+        })
+      Text(t('移除', 'Remove'))
+        .fontSize(10)
+        .fontColor(this.p().accent)
+        .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+        .backgroundColor(this.p().accentSoft)
+        .borderRadius(8)
+        .onClick(() => {
+          this.s.homeCardToggle(key, false);
+        })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  library() {
+    Column({ space: 8 }) {
+      Row() {
+        Text(t('卡片库', 'Card library'))
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.p().ink)
+        Blank()
+        Text(t('恢复默认', 'Reset'))
+          .fontSize(11)
+          .fontColor(this.p().accent)
+          .onClick(() => {
+            this.s.homeCardReset();
+          })
+      }
+      .width('100%')
+
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(HOME_CARDS, (key: string) => {
+          Text(`${this.s.homeCardHas(key) ? '✓ ' : '+ '}${this.cardTitle(key)}`)
+            .fontSize(11)
+            .fontColor(this.s.homeCardHas(key) ? this.p().muted : this.p().accent)
+            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+            .backgroundColor(this.s.homeCardHas(key) ? this.p().chip : this.p().accentSoft)
+            .borderRadius(12)
+            .margin({ right: 6, bottom: 6 })
+            .onClick(() => {
+              this.s.homeCardToggle(key, !this.s.homeCardHas(key));
+            })
+        }, (key: string) => `lib-${key}`)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  build() {
+    Scroll() {
+      Column({ space: 10 }) {
+        Row({ space: 8 }) {
+          Column() {
+            ClubHero()
+          }
+          .layoutWeight(1)
+        }
+        .width('100%')
+
+        Row() {
+          Text(this.edit ? t('编辑主页卡片', 'Editing home cards') : t('定制你的主页', 'Your home'))
+            .fontSize(11)
+            .fontColor(this.edit ? this.p().accent : this.p().muted)
+            .layoutWeight(1)
+          Row({ space: 4 }) {
+            SymbolGlyph(this.edit ? $r('sys.symbol.checkmark') : $r('sys.symbol.square_and_pencil'))
+              .fontSize(12)
+              .fontColor([this.p().accent])
+            Text(this.edit ? t('完成', 'Done') : t('编辑', 'Edit'))
+              .fontSize(11)
+              .fontColor(this.p().accent)
+          }
+          .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+          .backgroundColor(this.p().accentSoft)
+          .borderRadius(12)
+          .onClick(() => {
+            this.edit = !this.edit;
+          })
+        }
+        .width('100%')
+
+        ForEach(this.s.homeCardList(), (key: string) => {
+          Column({ space: 6 }) {
+            if (this.edit) {
+              this.editBar(key)
+            }
+            if (key === 'next') {
+              this.nextCard()
+            } else if (key === 'last') {
+              this.lastCard()
+            } else if (key === 'standing') {
+              this.standingCard()
+            } else if (key === 'scorers') {
+              this.scorersCard()
+            } else if (key === 'squad') {
+              this.squadCard()
+            } else {
+              this.quickCard()
+            }
+          }
+          .width('100%')
+          .padding(this.edit ? 8 : 0)
+          .borderRadius(18)
+          .border({ width: this.edit ? 1 : 0, color: withAlpha(this.p().accent, 0.45) })
+        }, (key: string) => `home-${key}`)
+
+        if (this.edit) {
+          this.library()
+        }
+
+        Blank().height(this.edit ? 40 : 12)
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 12 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
+    }
+    .scrollBar(scrollBarState(this.s.layout))
+    .width('100%')
+    .height('100%')
+  }
+}

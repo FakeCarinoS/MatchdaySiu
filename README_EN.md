@@ -1,0 +1,167 @@
+# Matchday Calendar
+
+[简体中文](README.md) | [English](README_EN.md)
+
+[![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](#)
+[![Language](https://img.shields.io/badge/Language-ArkTS-blue)](#)
+[![UI](https://img.shields.io/badge/UI-ArkUI-green)](#)
+[![API](https://img.shields.io/badge/API-26-informational)](#)
+[![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](#license)
+
+A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues plus the Champions League, works fully offline, can refresh live data from ESPN, and exports your club's fixtures to an `.ics` calendar.
+
+<!--
+Screenshots (recommended): put phone/tablet captures into docs/screenshots/, uncomment the table and remove this note.
+| Fixtures | Standings | Squad | Settings |
+|:---:|:---:|:---:|:---:|
+| ![](docs/screenshots/fixtures.png) | ![](docs/screenshots/standings.png) | ![](docs/screenshots/squad.png) | ![](docs/screenshots/settings.png) |
+-->
+
+## Table of Contents
+
+- [Features](#features)
+- [Responsive Design](#responsive-design)
+- [Architecture](#architecture)
+- [Project Structure](#project-structure)
+- [Requirements](#requirements)
+- [Getting Started](#getting-started)
+- [Permissions](#permissions)
+- [Data Notes](#data-notes)
+- [Differences from the Desktop Version](#differences-from-the-desktop-version)
+- [Contributing](#contributing)
+- [Disclaimer](#disclaimer)
+- [License](#license)
+
+## Features
+
+| Module | Description |
+|---|---|
+| Home | Club overview, next match, recent results, league position, top scorers, squad and shortcut cards; home cards and bottom navigation are customizable |
+| Fixtures | 1,896 matches across the top five leagues and the Champions League; list and month calendar views; filters by competition, status and home team; date selection on the calendar filters the list; tap a match for score, venue and a full event timeline sheet |
+| Standings | Full tables for LaLiga, Premier League, Bundesliga, Serie A, Ligue 1 and Champions League; home team row highlighted; Champions League / Europa League / relegation zones marked |
+| Squad | Pitch formation map for the regular XI and the last match XI (drawn from original coordinates), player profiles and bench |
+| Team Data | Domestic and Champions League record cards, goals for/against per game vs. league average, top three for goals / assists / cards / market value, total squad value, transfers in and out |
+| Club | Club profile (full name, city, stadium capacity, coach, squad size, total value, website, primary colour) and trophy room |
+| News | Embedded news feed; unread badges and read state persisted; tap to open the original article in the system browser |
+| Settings | Chinese / English, three themes, three density levels, frosted glass toggle, home team switch, custom background image, live status, ESPN mirror URL, refresh interval, `.ics` export, reset to defaults |
+
+- **Offline first**: all static data (fixtures, standings, squads, players, news snapshot, club and league crests) is bundled in `rawfile`, so the app is fully usable on first launch.
+- **Live updates**: scores, standings and news are refreshed from ESPN's public endpoints and cached in the app sandbox, restored per data source.
+- **Home team in sync**: switching the home team refreshes Home, Fixtures, Standings, Squad, Team Data, Club and News together.
+- **Calendar integration**: write matches to the system calendar with kick-off reminders, or export your club's fixtures as an `.ics` file.
+
+## Responsive Design
+
+- **Adaptive layout**: wide screens (≥ 820vp, tablet / 2-in-1) use a side navigation bar plus content area; phones use a seven-item bottom navigation bar.
+- **Window modes**: full screen, split screen and floating window supported; minimum window size 360 × 480vp.
+- **Internationalization**: built-in Chinese / English, switchable instantly in Settings.
+- **Themes & density**: three themes, three density levels, frosted glass and a custom background image.
+
+## Architecture
+
+- **Language & framework**: ArkTS + ArkUI declarative UI, Stage model, API 26 (HarmonyOS 26.0.0).
+- **State management**: `@ComponentV2` + `@ObservedV2` / `@Trace` throughout; global state lives in `model/Store.ets`.
+- **Local persistence**: `@kit.ArkData` preferences (`matchday`) for settings and read state; `filesDir/live.json` caches live data.
+- **Networking**: `@kit.NetworkKit` HTTP against ESPN score / standings / news endpoints, with a configurable mirror.
+- **Files & export**: `@kit.CoreFileKit` for sandbox files, the system file picker for `.ics` export, and the system image picker for the background image.
+- **No third-party runtime dependencies**: system Kits only; `hypium` / `hamock` are test dependencies.
+
+## Project Structure
+
+```text
+harmony-app/
+├── AppScope/                              # App-level config and resources (bundle, icon, name)
+├── entry/                                 # Main entry module
+│   └── src/main/
+│       ├── ets/
+│       │   ├── common/                    # Theme, i18n, responsive helpers, icons, motion
+│       │   ├── entryability/              # EntryAbility
+│       │   ├── entrybackupability/        # Backup extension
+│       │   ├── model/                     # Data models (Types.ets) and global state (Store.ets)
+│       │   ├── pages/                     # Page entry (Index.ets)
+│       │   ├── service/                   # Calendar, reminders, notifications, ICS export, live refresh
+│       │   └── view/                      # Home, Fixtures, Standings, Squad, Team Data, Club, News, Settings
+│       ├── resources/
+│       │   ├── base/ dark/                # Strings, colors, icons and other resources
+│       │   └── rawfile/
+│       │       ├── data/                  # Bundled JSON data snapshot
+│       │       ├── logos/ logos_small/    # Club crests (111 clubs)
+│       │       └── leagues/               # League logos (12 files, light and dark)
+│       └── module.json5                   # Module config and permission declarations
+├── build-profile.json5                    # Build config (remove signing info before publishing)
+├── oh-package.json5                       # Project dependencies
+└── hvigor/ hvigorfile.ts                  # Hvigor build scripts
+```
+
+## Requirements
+
+| Item | Requirement |
+|---|---|
+| OS | HarmonyOS 26.0.0 (API 26) or later |
+| Devices | phone / tablet / 2-in-1, or a matching emulator |
+| IDE | DevEco Studio with API 26 support |
+| Build | Hvigor + DevEco CLI (`devecocli`) |
+
+## Getting Started
+
+1. **Clone the repository**
+
+   ```bash
+   git clone <your-repo-url> matchday-calendar
+   cd matchday-calendar
+   ```
+
+2. **Open in DevEco Studio**
+   - Dependencies are synced automatically on first open (`ohpm install`).
+   - Go to `File > Project Structure > Signing Configs` and enable **Automatically generate signature** for debug signing.
+   - Check `entry/src/main/module.json5` to confirm `deviceTypes` matches your target device.
+
+3. **Build and run**
+   - Connect a device or start an emulator, then click **Run**.
+   - Or use the CLI:
+
+     ```bash
+     devecocli build
+     devecocli run --skip-build
+     ```
+
+> This repository contains no signing certificates or passwords. The `signingConfigs` block in `build-profile.json5` is local debug information only — remove it or replace it with placeholders before pushing to a public repository.
+
+## Permissions
+
+| Permission | Purpose |
+|---|---|
+| `ohos.permission.INTERNET` | Refresh live scores, standings and news |
+| `ohos.permission.VIBRATE` | Haptic feedback for match reminders |
+| `ohos.permission.PUBLISH_AGENT_REMINDER` | Publish fixture and kick-off reminders |
+| `ohos.permission.READ_CALENDAR` / `ohos.permission.WRITE_CALENDAR` | Add matches to the system calendar and manage kick-off reminders (user initiated) |
+
+## Data Notes
+
+- **Bundled snapshot**: `rawfile/data` is a 2026/27 season snapshot generated on 2026-12-24 (UTC+8), with 1,896 matches (850 finished, 1,046 upcoming) covering LaLiga, Premier League, Bundesliga, Serie A, Ligue 1 and the Champions League.
+- **Sources**: both the snapshot and the live endpoints come from ESPN's public pages / APIs; this app is not affiliated with ESPN, any club or any league.
+- **Live cache**: live data is stored in the app sandbox at `filesDir/live.json` and never written back to the bundled snapshot; reset defaults or clear app data to reset.
+- **Known limitations**: Football-Data.org and TheSportsDB sources are not integrated yet; Champions League ties without a determined pairing are not included.
+
+## Differences from the Desktop Version
+
+- Football-Data.org and TheSportsDB are not integrated yet; only ESPN and an ESPN mirror are supported (explained in Settings).
+- Desktop-only options such as custom fonts, per-page theme overrides and icon skins are not ported.
+- Match details use a bottom modal sheet (`bindSheet`) instead of the desktop dockable sidebar.
+
+## Contributing
+
+Issues and Pull Requests are welcome:
+
+1. Fork the repository and create a feature branch: `git checkout -b feature/your-feature`
+2. Follow the existing code style (ArkTS strict mode; no `any`, no dynamic property access).
+3. Make sure `devecocli build` passes before submitting.
+4. Open a Pull Request describing your change and how it was verified.
+
+## Disclaimer
+
+This project is for learning and personal use only. Team names, crests, league logos, players and news content shown in the app remain the property of ESPN, the clubs, the leagues and their respective rights holders. Rights holders may contact the maintainer for removal. Live endpoints are third-party public APIs and may change or become unavailable at any time.
+
+## License
+
+This project is licensed under the [Apache License 2.0](LICENSE).

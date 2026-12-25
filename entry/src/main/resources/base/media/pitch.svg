@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 竖版标准足球场：IFAB 105m x 68m，10px = 1m，画布 720 x 1160（四周留白 20px） -->
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="1160" viewBox="0 0 720 1160">
+  <defs>
+    <clipPath id="pitchClip">
+      <rect x="20" y="55" width="680" height="1050" rx="6"/>
+    </clipPath>
+    <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#23734B"/>
+      <stop offset="50%" stop-color="#1D6541"/>
+      <stop offset="100%" stop-color="#18583A"/>
+    </linearGradient>
+    <linearGradient id="goalNet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+    </linearGradient>
+  </defs>
+
+  <!-- 场外草地 -->
+  <rect x="0" y="0" width="720" height="1160" fill="#17563A"/>
+
+  <!-- 草坪底色 -->
+  <rect x="20" y="55" width="680" height="1050" rx="6" fill="url(#turf)"/>
+
+  <!-- 割草条纹 -->
+  <g clip-path="url(#pitchClip)" opacity="0.5">
+    <rect x="20" y="55" width="680" height="105" fill="#FFFFFF" opacity="0.035"/>
+    <rect x="20" y="265" width="680" height="105" fill="#FFFFFF" opacity="0.035"/>
+    <rect x="20" y="475" width="680" height="105" fill="#FFFFFF" opacity="0.035"/>
+    <rect x="20" y="685" width="680" height="105" fill="#FFFFFF" opacity="0.035"/>
+    <rect x="20" y="895" width="680" height="105" fill="#FFFFFF" opacity="0.035"/>
+  </g>
+
+  <!-- 边线与中线 -->
+  <g fill="none" stroke="#FFFFFF" stroke-opacity="0.82" stroke-width="3" stroke-linecap="round">
+    <rect x="20" y="55" width="680" height="1050" rx="6"/>
+    <line x1="20" y1="580" x2="700" y2="580"/>
+
+    <!-- 中圈与中点 -->
+    <circle cx="360" cy="580" r="91.5"/>
+    <circle cx="360" cy="580" r="5" fill="#FFFFFF" fill-opacity="0.82" stroke="none"/>
+
+    <!-- 上方禁区 / 小禁区 / 点球点 / 罚球弧 -->
+    <rect x="158.4" y="55" width="403.2" height="165"/>
+    <rect x="268.4" y="55" width="183.2" height="55"/>
+    <circle cx="360" cy="165" r="5" fill="#FFFFFF" fill-opacity="0.82" stroke="none"/>
+    <path d="M286.9 220 A91.5 91.5 0 0 0 433.1 220"/>
+
+    <!-- 下方禁区 / 小禁区 / 点球点 / 罚球弧 -->
+    <rect x="158.4" y="940" width="403.2" height="165"/>
+    <rect x="268.4" y="1050" width="183.2" height="55"/>
+    <circle cx="360" cy="995" r="5" fill="#FFFFFF" fill-opacity="0.82" stroke="none"/>
+    <path d="M286.9 940 A91.5 91.5 0 0 1 433.1 940"/>
+
+    <!-- 角球弧 -->
+    <path d="M20 65 A10 10 0 0 1 30 55"/>
+    <path d="M690 55 A10 10 0 0 1 700 65"/>
+    <path d="M20 1095 A10 10 0 0 0 30 1105"/>
+    <path d="M700 1095 A10 10 0 0 1 690 1105"/>
+  </g>
+
+  <!-- 球门 -->
+  <g>
+    <rect x="323.4" y="35" width="73.2" height="20" fill="url(#goalNet)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3"/>
+    <rect x="323.4" y="1105" width="73.2" height="20" fill="url(#goalNet)" stroke="#FFFFFF" stroke-opacity="0.85" stroke-width="3"/>
+  </g>
+</svg>

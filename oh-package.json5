@@ -1,0 +1,10 @@
+{
+  "modelVersion": "6.1.0",
+  "description": "Matchday Calendar - a native HarmonyOS football fixtures, standings and club hub app.",
+  "dependencies": {
+  },
+  "devDependencies": {
+    "@ohos/hypium": "1.0.25",
+    "@ohos/hamock": "1.0.0"
+  }
+}
