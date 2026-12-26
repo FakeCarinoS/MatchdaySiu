@@ -221,16 +221,21 @@ export struct PlayerCard {
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1)
             Text(t('改叫法', 'Rename'))
-              .fontSize(8)
+              .fontSize(9)
               .fontColor(this.p().accent)
-              .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+              .padding({ left: 8, right: 8, top: 6, bottom: 6 })
               .backgroundColor(this.p().accentSoft)
-              .borderRadius(6)
+              .borderRadius(8)
               .onClick(() => {
                 this.openNameEditor();
               })
           }
           .width('100%')
+          .height(34)
+          .alignItems(VerticalAlign.Center)
+          .onClick(() => {
+            this.openNameEditor();
+          })
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
