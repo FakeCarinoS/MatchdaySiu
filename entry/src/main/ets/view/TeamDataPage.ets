@@ -197,12 +197,12 @@ export struct TeamDataPage {
   transferRow(item: McTransfer, incoming: boolean) {
     Row({ space: 8 }) {
       Column({ space: 2 }) {
-        Text(this.s.canonicalName(item.player ?? ''))
+        Text(this.s.playerName(item.player ?? '', item.player ?? ''))
           .fontSize(12)
           .fontColor(this.p().ink)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-        Text(`${posLabel(item.position ?? '')} · ${this.s.canonicalName(item.other_club ?? '')}`)
+        Text(`${posLabel(item.position ?? '')} · ${this.s.clubName(item.other_club ?? '')}`)
           .fontSize(9)
           .fontColor(this.p().muted)
           .maxLines(1)

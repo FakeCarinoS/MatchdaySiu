@@ -1105,6 +1105,31 @@ export class AppStore {
     return full;
   }
 
+  coachName(id: string, fallback: string): string {
+    if (this.resolvedLang() !== 'zh' || fallback.length === 0) {
+      return fallback;
+    }
+    const byId = (this.zhNames.coaches ?? {})[id];
+    if (byId !== undefined && byId.length > 0) {
+      return byId;
+    }
+    const byName = (this.zhNames.coaches ?? {})[this.nameKey(fallback)];
+    return byName === undefined ? fallback : byName;
+  }
+
+  clubName(raw: string): string {
+    if (this.resolvedLang() !== 'zh' || raw.length === 0) {
+      return raw;
+    }
+    const key = this.nameKey(raw);
+    const hit = (this.zhNames.clubs ?? {})[key];
+    if (hit !== undefined && hit.length > 0) {
+      return hit;
+    }
+    const alias = (this.zhNames.aliases ?? {})[key];
+    return alias === undefined ? raw : alias;
+  }
+
   canonicalName(text: string): string {
     if (text.length === 0) {
       return text;

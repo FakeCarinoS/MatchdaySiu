@@ -114,7 +114,9 @@ export struct ClubPage {
           this.infoRow(t('全称', 'Official name'), this.s.club(this.s.homeId)?.profile?.official_name ?? '-')
           this.infoRow(t('国家 / 城市', 'Country / city'), `${this.s.club(this.s.homeId)?.profile?.country ?? '-'} · ${this.s.club(this.s.homeId)?.profile?.city ?? '-'}`)
           this.infoRow(t('主场', 'Stadium'), `${this.s.club(this.s.homeId)?.profile?.stadium ?? '-'} (${this.s.club(this.s.homeId)?.profile?.capacity ?? 0})`)
-          this.infoRow(t('主教练', 'Coach'), this.s.club(this.s.homeId)?.profile?.coach?.name ?? '-')
+          this.infoRow(t('主教练', 'Coach'),
+            this.s.coachName(this.s.club(this.s.homeId)?.profile?.coach?.id ?? '',
+              this.s.club(this.s.homeId)?.profile?.coach?.name ?? '-'))
           this.infoRow(t('阵容', 'Squad'), `${this.s.club(this.s.homeId)?.profile?.squad?.size ?? 0} · ${t('平均年龄', 'Avg age')} ${this.s.club(this.s.homeId)?.profile?.squad?.averageAge ?? 0}`)
           this.infoRow(t('总身价', 'Market value'), money(this.s.club(this.s.homeId)?.profile?.market_value ?? 0))
           this.infoRow(t('官网', 'Website'), this.s.club(this.s.homeId)?.profile?.website ?? '-')

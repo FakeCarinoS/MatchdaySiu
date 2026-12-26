@@ -67,7 +67,9 @@ export interface McEvent {
   minute?: string;
   side?: string;
   player?: string;
+  player_id?: string;
   assist?: string;
+  assist_id?: string;
   score_after?: string;
   raw_type?: string;
 }
@@ -369,6 +371,8 @@ export interface McNamesFile {
 export interface McZhNamesFile {
   players?: Record<string, string>;
   aliases?: Record<string, string>;
+  coaches?: Record<string, string>;
+  clubs?: Record<string, string>;
 }
 
 export interface MacTeamRow {

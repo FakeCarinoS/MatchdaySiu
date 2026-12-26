@@ -1015,7 +1015,7 @@ export struct FixturesPage {
                     .fill(this.kindColor(e));
                   Column({ space: 1 }) {
                     Row({ space: 6 }) {
-                      Text((e.player ?? '').length > 0 ? this.s.canonicalName(e.player ?? '') : t('未知球员', 'Unknown'))
+                      Text((e.player ?? '').length > 0 ? this.s.playerName(e.player_id ?? '', e.player ?? '') : t('未知球员', 'Unknown'))
                         .fontSize(13)
                         .fontColor(this.p().ink)
                         .maxLines(1)
@@ -1029,7 +1029,7 @@ export struct FixturesPage {
                           .borderRadius(6);
                       }
                     }
-                    Text(`${this.kindLabel(e)} · ${e.side === 'home' ? teamName(this.detailMatch?.home) : teamName(this.detailMatch?.away)}${(e.assist ?? '').length > 0 ? ` · ${t('助攻', 'Assist')} ${this.s.canonicalName(e.assist ?? '')}` : ''}`)
+                    Text(`${this.kindLabel(e)} · ${e.side === 'home' ? teamName(this.detailMatch?.home) : teamName(this.detailMatch?.away)}${(e.assist ?? '').length > 0 ? ` · ${t('助攻', 'Assist')} ${this.s.playerName(e.assist_id ?? '', e.assist ?? '')}` : ''}`)
                       .fontSize(10)
                       .fontColor(this.p().muted)
                       .maxLines(1)
