@@ -135,25 +135,25 @@ export struct SettingsPage {
       return t('外观 · 主题', 'Look & theme');
     }
     if (this.page === 'theme') {
-      return t('主题', 'Theme');
+      return t('主题与语言', 'Theme & language');
     }
     if (this.page === 'wallpaper') {
       return t('壁纸与主队', 'Wallpaper');
     }
     if (this.page === 'material') {
-      return t('材质', 'Material');
+      return t('磨砂与材质', 'Frosted glass');
     }
     if (this.page === 'notify') {
       return t('通知与提醒', 'Notifications');
     }
     if (this.page === 'dock') {
-      return t('悬浮底栏', 'Floating dock');
+      return t('底部导航栏', 'Bottom navigation');
     }
     if (this.page === 'data') {
-      return t('数据与缓存', 'Data & cache');
+      return t('数据与存储', 'Data & storage');
     }
     if (this.page === 'live') {
-      return t('联网更新', 'Live update');
+      return t('数据更新', 'Data updates');
     }
     if (this.page === 'about') {
       return t('关于', 'About');
