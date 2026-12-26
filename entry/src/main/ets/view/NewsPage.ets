@@ -347,6 +347,11 @@ export struct NewsPage {
               this.newsRow(item)
             }
           }, (item: McNewsItem) => `${item.id ?? 0}`)
+          ListItem() {
+            Column()
+              .width('100%')
+              .height(this.s.contentBottom + 16)
+          }
         }
         .lanes(this.expanded() ? 2 : 1, 8)
         .cachedCount(6)
@@ -357,7 +362,7 @@ export struct NewsPage {
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
+    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
     }
   }
 }
