@@ -6,7 +6,7 @@
     },
     {
       "name": "EntryAbility_desc",
-      "value": "Football fixtures for the top five European leagues and the Champions League, standings, squads, team data and news"
+      "value": "MatchdaySiu: fixtures for the top five European leagues and the Champions League, standings, squads, team data and news"
     },
     {
       "name": "EntryAbility_label",
@@ -15,6 +15,130 @@
     {
       "name": "calendar_reason",
       "value": "Add home team matches to the system calendar and set kick-off reminders"
+    },
+    {
+      "name": "lang_follow_system",
+      "value": "Follow system"
+    },
+    {
+      "name": "lang_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "lang_en",
+      "value": "English"
+    },
+    {
+      "name": "reminder_title",
+      "value": "Pre-match reminder"
+    },
+    {
+      "name": "reminder_30min_before",
+      "value": "starts in 30 minutes"
+    },
+    {
+      "name": "reminder_started",
+      "value": "has kicked off"
+    },
+    {
+      "name": "cache_live",
+      "value": "Live cache live.json"
+    },
+    {
+      "name": "cache_background",
+      "value": "Custom background"
+    },
+    {
+      "name": "cache_export",
+      "value": "Exported file .ics"
+    },
+    {
+      "name": "cache_photos",
+      "value": "Player photo memory cache"
+    },
+    {
+      "name": "material_ultra_thin",
+      "value": "Ultra thin"
+    },
+    {
+      "name": "material_thin",
+      "value": "Thin"
+    },
+    {
+      "name": "material_standard",
+      "value": "Standard"
+    },
+    {
+      "name": "material_thick",
+      "value": "Thick"
+    },
+    {
+      "name": "material_ultra_thick",
+      "value": "Ultra thick"
+    },
+    {
+      "name": "stamp_live_prefix",
+      "value": "Live data · updated"
+    },
+    {
+      "name": "stamp_snapshot_prefix",
+      "value": "Bundled snapshot ·"
+    },
+    {
+      "name": "stamp_snapshot_plain",
+      "value": "Bundled snapshot"
+    },
+    {
+      "name": "fan_suffix",
+      "value": "fan"
+    },
+    {
+      "name": "live_matches_suffix",
+      "value": " matches · "
+    },
+    {
+      "name": "live_tables_suffix",
+      "value": " tables"
+    },
+    {
+      "name": "live_unreachable",
+      "value": "Source unreachable, using bundled data"
+    },
+    {
+      "name": "live_cache_failed",
+      "value": "Cache write failed"
+    },
+    {
+      "name": "notice_score_title",
+      "value": "Home team score update"
+    },
+    {
+      "name": "notice_news_title",
+      "value": "New team news"
+    },
+    {
+      "name": "team_avg_prefix",
+      "value": "League avg: goals"
+    },
+    {
+      "name": "team_avg_conceded",
+      "value": " · conceded"
+    },
+    {
+      "name": "team_avg_winrate",
+      "value": " · win rate"
+    },
+    {
+      "name": "news_source_note",
+      "value": "News content is ESPN original text; UI labels follow the app language"
+    },
+    {
+      "name": "search_club_placeholder",
+      "value": "Search club name or abbreviation"
+    },
+    {
+      "name": "ucl_rules",
+      "value": "Tie-breakers in order: 1) points 2) goal difference 3) goals scored 4) away goals 5) wins 6) away wins 7) disciplinary points 8) club coefficient.\n\nTop 8 advance directly to the round of 16, 9-24 enter the knockout play-offs (9-16 seeded), 25-36 are eliminated."
     }
   ]
 }

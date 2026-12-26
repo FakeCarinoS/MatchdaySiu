@@ -2,6 +2,7 @@
 import { util } from '@kit.ArkTS';
 import { preferences } from '@kit.ArkData';
 import { hilog } from '@kit.PerformanceAnalysisKit';
+import { i18n } from '@kit.LocalizationKit';
 
 import { fileIo } from '@kit.CoreFileKit';
 import { image } from '@kit.ImageKit';
@@ -64,7 +65,7 @@ export class AppStore {
   @Trace contentTop: number = 0;
   @Trace contentBottom: number = 0;
   @Trace homeId: string = '83';
-  @Trace lang: string = 'zh';
+  @Trace lang: string = 'system';
   @Trace theme: string = 'paper';
   @Trace customBg: string = '#EEF3E8';
   @Trace frosted: boolean = true;
@@ -317,15 +318,43 @@ export class AppStore {
     return (this.snapshot.matches ?? []).length;
   }
 
+  resolvedLang(): string {
+    if (this.lang === 'zh' || this.lang === 'en') {
+      return this.lang;
+    }
+    try {
+      const sys = i18n.System.getSystemLanguage();
+      return sys.toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    } catch (error) {
+      return 'zh';
+    }
+  }
+
+  text(resName: string, zh: string, en: string): string {
+    if (this.ctx !== undefined) {
+      try {
+        const value = this.ctx.resourceManager.getStringByNameSync(resName);
+        if (value.length > 0) {
+          return value;
+        }
+      } catch (error) {
+        // fall back to inline dictionary
+      }
+    }
+    return this.resolvedLang() === 'en' ? en : zh;
+  }
+
   dataStampText(): string {
-    const en = this.lang === 'en';
     if (this.liveAtMs > 0 && this.liveAt.length > 0) {
-      return en ? `Live data · updated ${this.liveAt}` : `实时数据 · 截至 ${this.liveAt}`;
+      const prefix = this.text('stamp_live_prefix', '实时数据 · 截至', 'Live data · updated');
+      return `${prefix} ${this.liveAt}`;
     }
     const snap = this.snapshot.generated_local ?? '';
-    return snap.length > 0
-      ? (en ? `Bundled snapshot · ${snap}` : `内嵌快照 · ${snap}`)
-      : (en ? 'Bundled snapshot' : '内嵌快照');
+    if (snap.length > 0) {
+      const prefix = this.text('stamp_snapshot_prefix', '内嵌快照 ·', 'Bundled snapshot ·');
+      return `${prefix} ${snap}`;
+    }
+    return this.text('stamp_snapshot_plain', '内嵌快照', 'Bundled snapshot');
   }
 
   hasMonth(month: string): boolean {
@@ -616,7 +645,7 @@ export class AppStore {
   }
 
   teamLabel(team: McTeamRef): string {
-    if (this.lang === 'en' && (team.name_en ?? '').length > 0) {
+    if (this.resolvedLang() === 'en' && (team.name_en ?? '').length > 0) {
       return team.name_en ?? '';
     }
     return team.name ?? '';
@@ -1047,7 +1076,7 @@ export class AppStore {
   }
 
   private zhName(id: string, canonical: string): string {
-    if (this.lang !== 'zh') {
+    if (this.resolvedLang() !== 'zh') {
       return '';
     }
     const byId = (this.zhNames.players ?? {})[id];
@@ -1081,7 +1110,7 @@ export class AppStore {
     }
     const key = this.nameKey(text);
     const zhHit = (this.zhNames.aliases ?? {})[key];
-    if (zhHit !== undefined && this.lang === 'zh') {
+    if (zhHit !== undefined && this.resolvedLang() === 'zh') {
       return zhHit;
     }
     const aliases = this.names.aliases ?? {};
@@ -1134,7 +1163,8 @@ export class AppStore {
     if (text.length > 0) {
       try {
         const map = JSON.parse(text) as Record<string, string | number | boolean>;
-        this.lang = this.str(map['lang'], 'zh');
+        const rawLang = this.str(map['lang'], 'system');
+        this.lang = rawLang === 'zh' || rawLang === 'en' ? rawLang : 'system';
         this.theme = this.str(map['theme'], 'paper');
         this.customBg = this.str(map['customBg'], '#EEF3E8');
         if (this.theme === 'wall' && this.bgUri.length > 0) {
@@ -1343,7 +1373,7 @@ export class AppStore {
 
   resetAllSettings(): void {
     this.resetAppearance();
-    this.lang = 'zh';
+    this.lang = 'system';
     this.netRefresh = true;
     this.refreshMinutes = 10;
     this.provider = 'auto';
@@ -1420,7 +1450,8 @@ export class AppStore {
     if (this.nickname.length > 0) {
       return this.nickname;
     }
-    return `${this.displayName(this.homeId)}${this.lang === 'zh' ? '球迷' : ' fan'}`;
+    const suffix = this.text('fan_suffix', '球迷', ' fan');
+    return `${this.displayName(this.homeId)}${this.resolvedLang() === 'zh' ? suffix : ` ${suffix}`}`;
   }
 
   followList(): string[] {
@@ -1766,10 +1797,10 @@ export class AppStore {
     const live = this.fileSize(dir + '/live.json');
     const bg = this.fileSize(dir + '/background.img');
     const ics = this.fileSize(dir + '/export.ics');
-    out.push({ key: 'live', label: '联网缓存 live.json', size: live });
-    out.push({ key: 'background', label: '自定义背景图', size: bg });
-    out.push({ key: 'export', label: '导出文件 .ics', size: ics });
-    out.push({ key: 'photos', label: '球员照片内存缓存', size: this.photosSizeEstimate() });
+    out.push({ key: 'live', label: this.text('cache_live', '联网缓存 live.json', 'Live cache live.json'), size: live });
+    out.push({ key: 'background', label: this.text('cache_background', '自定义背景图', 'Custom background'), size: bg });
+    out.push({ key: 'export', label: this.text('cache_export', '导出文件 .ics', 'Exported file .ics'), size: ics });
+    out.push({ key: 'photos', label: this.text('cache_photos', '球员照片内存缓存', 'Player photo memory cache'), size: this.photosSizeEstimate() });
     return out;
   }
 

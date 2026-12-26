@@ -1621,7 +1621,7 @@ export struct FixturesPage {
       .scrollBar(BarState.Off)
       .width('100%')
 
-      Search({ value: this.query, placeholder: t('搜索球队（中文 / English）', 'Search club (CN / EN)') })
+      Search({ value: this.query, placeholder: this.s.text('search_club_placeholder', '搜索球队名称或缩写', 'Search club name or abbreviation') })
         .height(36)
         .textFont({ size: 12 })
         .placeholderFont({ size: 12 })

@@ -11,6 +11,7 @@ import { McChip } from '../common/McChip';
 import { McButton } from '../common/McButton';
 import { McCacheEntry } from '../model/Types';
 import { pushNotice } from '../service/Notify';
+import { syncMatchReminders } from '../service/Reminder';
 import { moduleIcon } from '../common/Icons';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
 import {
@@ -456,22 +457,37 @@ export struct SettingsPage {
   @Builder
   themePage() {
     Column({ space: 10 }) {
-      this.sectionTitle(t('语言', 'Language'), '')
-      Row({ space: 8 }) {
+      this.sectionTitle(t('语言', 'Language'),
+        `${t('当前生效：', 'Active: ')}${this.s.resolvedLang() === 'zh' ? '简体中文' : 'English'}`)
+      Row({ space: 6 }) {
         McChip({
-          label: '简体中文',
-          active: this.s.lang === 'zh',
+          label: this.s.text('lang_follow_system', '跟随系统', 'Follow system'),
+          active: this.s.lang === 'system',
+          compactMode: true,
           onTap: () => {
-            this.s.lang = 'zh';
+            this.s.lang = 'system';
             this.s.saveSettings();
+            syncMatchReminders();
           },
         })
         McChip({
-          label: 'English',
+          label: this.s.text('lang_zh', '简体中文', '简体中文'),
+          active: this.s.lang === 'zh',
+          compactMode: true,
+          onTap: () => {
+            this.s.lang = 'zh';
+            this.s.saveSettings();
+            syncMatchReminders();
+          },
+        })
+        McChip({
+          label: this.s.text('lang_en', 'English', 'English'),
           active: this.s.lang === 'en',
+          compactMode: true,
           onTap: () => {
             this.s.lang = 'en';
             this.s.saveSettings();
+            syncMatchReminders();
           },
         })
       }

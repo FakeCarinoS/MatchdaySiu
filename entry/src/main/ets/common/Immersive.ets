@@ -1,4 +1,5 @@
 import { uiMaterial } from '@kit.ArkUI';
+import { tr } from './I18n';
 
 export const IMMERSIVE_STYLE_NAMES: string[] = [
   'ULTRA_THIN',
@@ -10,18 +11,18 @@ export const IMMERSIVE_STYLE_NAMES: string[] = [
 
 export function immersiveStyleLabel(index: number): string {
   if (index === 0) {
-    return '超薄';
+    return tr('material_ultra_thin', '超薄', 'Ultra thin');
   }
   if (index === 1) {
-    return '薄';
+    return tr('material_thin', '薄', 'Thin');
   }
   if (index === 2) {
-    return '标准';
+    return tr('material_standard', '标准', 'Standard');
   }
   if (index === 3) {
-    return '厚';
+    return tr('material_thick', '厚', 'Thick');
   }
-  return '超厚';
+  return tr('material_ultra_thick', '超厚', 'Ultra thick');
 }
 
 export function immersiveStyleOf(level: number): uiMaterial.ImmersiveStyle {

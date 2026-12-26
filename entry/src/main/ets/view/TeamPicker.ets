@@ -75,7 +75,7 @@ export struct TeamPicker {
       }
       .width('100%')
 
-      TextInput({ text: this.query, placeholder: t('搜索球队（中文 / English / 缩写）', 'Search club (CN / EN / ABBR)') })
+      TextInput({ text: this.query, placeholder: this.s.text('search_club_placeholder', '搜索球队名称或缩写', 'Search club name or abbreviation') })
         .height(38)
         .fontSize(13)
         .backgroundColor(this.p().cardSoft)

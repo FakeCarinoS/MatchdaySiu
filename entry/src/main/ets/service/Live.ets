@@ -147,9 +147,9 @@ export async function refreshLive(force: boolean = false): Promise<void> {
   }
   const matchCount = Object.keys(s.liveMatches).length;
   const tableCount = Object.keys(s.liveStandings).length;
-  s.liveNote = s.lang === 'en' ? `${matchCount} matches · ${tableCount} tables` : `${matchCount} 场比赛 · ${tableCount} 张积分榜`;
+  s.liveNote = `${matchCount}${s.text('live_matches_suffix', ' 场比赛 · ', ' matches · ')}${tableCount}${s.text('live_tables_suffix', ' 张积分榜', ' tables')}`;
   if (okLeagues === 0) {
-    s.liveNote = s.lang === 'en' ? 'Source unreachable, using bundled data' : '数据源不可用，继续使用内嵌数据';
+    s.liveNote = s.text('live_unreachable', '数据源不可用，继续使用内嵌数据', 'Source unreachable, using bundled data');
   }
   s.refreshing = false;
 
@@ -172,12 +172,12 @@ export async function refreshLive(force: boolean = false): Promise<void> {
         }
       }
       if (changes.length > 0) {
-        const title = s.lang === 'en' ? 'Home team score update' : '主队比分更新';
+        const title = s.text('notice_score_title', '主队比分更新', 'Home team score update');
         await pushNotice(ctx, title, changes.slice(0, 3).join(' · '));
       }
     }
     if (s.notifyNews && freshNews.length > 0) {
-      const title = s.lang === 'en' ? 'New team news' : '主队有新动态';
+      const title = s.text('notice_news_title', '主队有新动态', 'New team news');
       await pushNotice(ctx, title, freshNews.slice(0, 2).join(' · '));
     }
     const cache: McLiveCache = {
@@ -193,7 +193,7 @@ export async function refreshLive(force: boolean = false): Promise<void> {
       await fileIo.write(file.fd, JSON.stringify(cache));
       fileIo.closeSync(file);
     } catch (error) {
-      s.liveNote = s.lang === 'en' ? 'Cache write failed' : '缓存写入失败';
+      s.liveNote = s.text('live_cache_failed', '缓存写入失败', 'Cache write failed');
     }
   }
   if (okLeagues > 0) {

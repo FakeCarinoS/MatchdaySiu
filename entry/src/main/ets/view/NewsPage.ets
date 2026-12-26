@@ -265,6 +265,12 @@ export struct NewsPage {
               .fontColor(this.p().muted)
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
+            Text(this.s.text('news_source_note', '新闻内容为 ESPN 原文，界面文案随应用语言',
+              'News content is ESPN original text; UI labels follow the app language'))
+              .fontSize(9)
+              .fontColor(this.p().muted)
+              .maxLines(2)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)

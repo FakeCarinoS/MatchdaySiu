@@ -15,6 +15,130 @@
     {
       "name": "calendar_reason",
       "value": "将主队比赛加入系统日历并设置开赛提醒"
+    },
+    {
+      "name": "lang_follow_system",
+      "value": "跟随系统"
+    },
+    {
+      "name": "lang_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "lang_en",
+      "value": "English"
+    },
+    {
+      "name": "reminder_title",
+      "value": "赛前提醒"
+    },
+    {
+      "name": "reminder_30min_before",
+      "value": "30 分钟后开始"
+    },
+    {
+      "name": "reminder_started",
+      "value": "已开赛"
+    },
+    {
+      "name": "cache_live",
+      "value": "联网缓存 live.json"
+    },
+    {
+      "name": "cache_background",
+      "value": "自定义背景图"
+    },
+    {
+      "name": "cache_export",
+      "value": "导出文件 .ics"
+    },
+    {
+      "name": "cache_photos",
+      "value": "球员照片内存缓存"
+    },
+    {
+      "name": "material_ultra_thin",
+      "value": "超薄"
+    },
+    {
+      "name": "material_thin",
+      "value": "薄"
+    },
+    {
+      "name": "material_standard",
+      "value": "标准"
+    },
+    {
+      "name": "material_thick",
+      "value": "厚"
+    },
+    {
+      "name": "material_ultra_thick",
+      "value": "超厚"
+    },
+    {
+      "name": "stamp_live_prefix",
+      "value": "实时数据 · 截至"
+    },
+    {
+      "name": "stamp_snapshot_prefix",
+      "value": "内嵌快照 ·"
+    },
+    {
+      "name": "stamp_snapshot_plain",
+      "value": "内嵌快照"
+    },
+    {
+      "name": "fan_suffix",
+      "value": "球迷"
+    },
+    {
+      "name": "live_matches_suffix",
+      "value": " 场比赛 · "
+    },
+    {
+      "name": "live_tables_suffix",
+      "value": " 张积分榜"
+    },
+    {
+      "name": "live_unreachable",
+      "value": "数据源不可用，继续使用内嵌数据"
+    },
+    {
+      "name": "live_cache_failed",
+      "value": "缓存写入失败"
+    },
+    {
+      "name": "notice_score_title",
+      "value": "主队比分更新"
+    },
+    {
+      "name": "notice_news_title",
+      "value": "主队有新动态"
+    },
+    {
+      "name": "team_avg_prefix",
+      "value": "联赛均值：场均进球"
+    },
+    {
+      "name": "team_avg_conceded",
+      "value": " · 失球"
+    },
+    {
+      "name": "team_avg_winrate",
+      "value": " · 胜率"
+    },
+    {
+      "name": "news_source_note",
+      "value": "新闻内容为 ESPN 原文，界面文案随应用语言"
+    },
+    {
+      "name": "search_club_placeholder",
+      "value": "搜索球队名称或缩写"
+    },
+    {
+      "name": "ucl_rules",
+      "value": "依次比较：①积分 ②净胜球 ③进球数 ④客场进球 ⑤胜场数 ⑥客场胜场数 ⑦纪律分 ⑧俱乐部系数。\n\n前 8 名直接晋级 16 强，9-24 名进入淘汰赛附加赛（9-16 为种子队），25-36 名淘汰。"
     }
   ]
 }

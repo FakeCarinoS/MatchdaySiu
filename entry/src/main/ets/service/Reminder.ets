@@ -9,8 +9,10 @@ const MAX_REMINDERS: number = 8;
 const LEAD_MS: number = 30 * 60000;
 
 function buildRequest(match: McMatch, index: number, when: Date): reminderAgentManager.ReminderRequestCalendar | undefined {
-  const home = match.home?.name ?? '';
-  const away = match.away?.name ?? '';
+  const s = store();
+  const en = s.resolvedLang() === 'en';
+  const home = en ? (match.home?.name_en ?? match.home?.name ?? '') : (match.home?.name ?? '');
+  const away = en ? (match.away?.name_en ?? match.away?.name ?? '') : (match.away?.name ?? '');
   if (home.length === 0 || away.length === 0) {
     return undefined;
   }
@@ -29,9 +31,9 @@ function buildRequest(match: McMatch, index: number, when: Date): reminderAgentM
   const request: reminderAgentManager.ReminderRequestCalendar = {
     reminderType: reminderAgentManager.ReminderType.REMINDER_TYPE_CALENDAR,
     dateTime: dateTime,
-    title: '赛前提醒',
-    content: `${home} vs ${away} 30 分钟后开始`,
-    expiredContent: `${home} vs ${away} 已开赛`,
+    title: s.text('reminder_title', '赛前提醒', 'Pre-match reminder'),
+    content: `${home} vs ${away} ${s.text('reminder_30min_before', '30 分钟后开始', 'starts in 30 minutes')}`,
+    expiredContent: `${home} vs ${away} ${s.text('reminder_started', '已开赛', 'has kicked off')}`,
     notificationId: 2000 + index,
     snoozeTimes: 0,
     wantAgent: wantAgent,

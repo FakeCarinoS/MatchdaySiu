@@ -2,11 +2,15 @@
 import { McNamed } from '../model/Types';
 
 export function isEn(): boolean {
-  return store().lang === 'en';
+  return store().resolvedLang() === 'en';
 }
 
 export function t(zh: string, en: string): string {
   return isEn() ? en : zh;
+}
+
+export function tr(resName: string, zh: string, en: string): string {
+  return store().text(resName, zh, en);
 }
 
 export function teamName(team: McNamed | undefined): string {
