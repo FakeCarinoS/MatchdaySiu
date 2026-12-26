@@ -31,41 +31,17 @@ export struct PlayerCard {
 
   @Builder
   nameSheet() {
-    Column({ space: 10 }) {
-      Text(t('自定义叫法', 'Custom display name'))
-        .fontSize(16)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.p().ink)
-      Text(`${t('原英文名', 'English name')} · ${this.player.name ?? ''}`)
-        .fontSize(10)
-        .fontColor(this.p().muted)
-      TextInput({ text: this.nameDraft, placeholder: t('输入显示名称', 'Enter display name') })
-        .height(42)
-        .fontSize(14)
-        .maxLength(24)
-        .backgroundColor(this.p().cardSoft)
-        .onChange((value: string) => {
-          this.nameDraft = value;
-        })
-      Text(t('仅保存在本机，中英文界面都会使用该叫法；留空保存会恢复默认名称。',
-        'Saved locally and used in both Chinese and English UI; save empty to restore the default name.'))
-        .fontSize(9)
-        .fontColor(this.p().muted)
+    Column({ space: 8 }) {
       Row({ space: 8 }) {
-        if (this.s.customNameFor(this.player.id ?? '', this.player.name ?? '').length > 0) {
-          Text(t('恢复默认', 'Use default'))
-            .fontSize(12)
-            .fontColor(this.p().muted)
-            .padding({ left: 8, right: 8, top: 6, bottom: 6 })
-            .onClick(() => {
-              this.resetName();
-            })
-        }
-        Blank()
+        Text(t('自定义叫法', 'Custom display name'))
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.p().ink)
+          .layoutWeight(1)
         Text(t('取消', 'Cancel'))
           .fontSize(12)
           .fontColor(this.p().muted)
-          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+          .padding({ left: 8, right: 8, top: 6, bottom: 6 })
           .onClick(() => {
             this.nameOpen = false;
           })
@@ -80,9 +56,35 @@ export struct PlayerCard {
           })
       }
       .width('100%')
+      Text(`${t('原英文名', 'English name')} · ${this.player.name ?? ''}`)
+        .fontSize(10)
+        .fontColor(this.p().muted)
+        .width('100%')
+      TextInput({ text: this.nameDraft, placeholder: t('输入显示名称', 'Enter display name') })
+        .height(42)
+        .fontSize(14)
+        .maxLength(24)
+        .backgroundColor(this.p().cardSoft)
+        .onChange((value: string) => {
+          this.nameDraft = value;
+        })
+      Text(t('仅保存在本机，中英文界面都会使用该叫法；留空保存会恢复默认名称。',
+        'Saved locally and used in both Chinese and English UI; save empty to restore the default name.'))
+        .fontSize(9)
+        .fontColor(this.p().muted)
+        .width('100%')
+      if (this.s.customNameFor(this.player.id ?? '', this.player.name ?? '').length > 0) {
+        Text(t('恢复默认叫法', 'Use default name'))
+          .fontSize(10)
+          .fontColor(this.p().accent)
+          .padding({ top: 2, bottom: 2 })
+          .onClick(() => {
+            this.resetName();
+          })
+      }
     }
     .width('100%')
-    .padding({ left: 18, right: 18, top: 8, bottom: 18 })
+    .padding({ left: 18, right: 18, top: 8, bottom: 14 })
   }
 
   private p(): McPalette {
