@@ -133,7 +133,7 @@ export struct SettingsPage {
 
   private pageTitle(): string {
     if (this.page === 'look') {
-      return t('外观 · 主题', 'Look & theme');
+      return t('主题与语言', 'Theme & language');
     }
     if (this.page === 'theme') {
       return t('主题与语言', 'Theme & language');

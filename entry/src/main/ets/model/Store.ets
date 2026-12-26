@@ -331,7 +331,8 @@ export class AppStore {
   }
 
   text(resName: string, zh: string, en: string): string {
-    if (this.ctx !== undefined) {
+    const explicit = this.lang === 'zh' || this.lang === 'en';
+    if (!explicit && this.ctx !== undefined) {
       try {
         const value = this.ctx.resourceManager.getStringByNameSync(resName);
         if (value.length > 0) {
