@@ -6,7 +6,7 @@
 [![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
-[![Version](https://img.shields.io/badge/Version-0.1.1-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
+[![Version](https://img.shields.io/badge/Version-0.1.2-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 一款原生 HarmonyOS（ArkTS + ArkUI）足球赛程与主队数据中心，移植自同作者的 Rust + egui 桌面版 `rust-app`。内置五大联赛 + 欧冠本赛季完整赛程快照，离线即可查看赛程、积分榜、阵容、球队数据、俱乐部资料与新闻，也可联网刷新 ESPN 实时数据，并将关注球队的赛程导出为 `.ics` 日历。
@@ -139,7 +139,7 @@ harmony-app/
 
 ### 下载体验包
 
-[Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) 页面提供调试签名 HAP（`MatchdaySiu-v0.1.1-debug.hap`），仅供测试体验；如需正式分发或上架，请使用自己的签名配置在 DevEco Studio 中重新构建。
+[Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) 页面提供调试签名 HAP（`MatchdaySiu-v0.1.2-debug.hap`），仅供测试体验；如需正式分发或上架，请使用自己的签名配置在 DevEco Studio 中重新构建。
 
 ## 权限说明
 
