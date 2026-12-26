@@ -1,3 +1,4 @@
+import { webview } from '@kit.ArkWeb';
 import { McNewsItem } from '../model/Types';
 import { AppStore, store } from '../model/Store';
 import { t } from '../common/I18n';
@@ -10,6 +11,11 @@ import { ClubHero } from '../view/ClubHero';
 export struct NewsPage {
   @Local s: AppStore = store();
   @Local filter: string = 'all';
+  @Local readerOpen: boolean = false;
+  @Local readerUrl: string = '';
+  @Local readerTitle: string = '';
+  @Local readerLoading: boolean = true;
+  private webCtrl: webview.WebviewController = new webview.WebviewController();
 
   private p(): McPalette {
     return this.s.themePalette();
@@ -49,12 +55,107 @@ export struct NewsPage {
     if (url.length === 0) {
       return;
     }
+    this.readerUrl = url;
+    this.readerTitle = item.headline ?? '';
+    this.readerLoading = true;
+    this.readerOpen = true;
+  }
+
+  private openExternal(url: string): void {
+    if (url.length === 0) {
+      return;
+    }
     const ctx = this.s.context();
     if (ctx !== undefined) {
       ctx.openLink(url).catch(() => {
         this.getUIContext().getPromptAction().showToast({ message: t('无法打开链接', 'Cannot open link') });
       });
     }
+  }
+
+  private closeReader(): void {
+    this.readerOpen = false;
+    this.readerTitle = '';
+    this.readerLoading = true;
+  }
+
+  private applyReaderStyle(): void {
+    const scale = Math.min(1.3, Math.max(0.9, this.s.fontScale));
+    const js = `(function(){var old=document.getElementById('mc-reader-style');if(old){old.remove();}`
+      + `var s=document.createElement('style');s.id='mc-reader-style';`
+      + `s.innerHTML='header,nav,aside,footer,[role="navigation"],[class*="cookie"],[class*="Cookie"],[class*="newsletter"]{display:none!important;}`
+      + `body{font-size:calc(16px * ${scale})!important;line-height:1.7!important;padding:12px!important;background:#f7faf2!important;color:#1b2a20!important;}`
+      + `img,video{max-width:100%!important;height:auto!important;}a{color:#1f6f4a!important;}';`
+      + `document.head.appendChild(s);})();`;
+    this.webCtrl.runJavaScript(js).catch(() => {
+    });
+  }
+
+  @Builder
+  readerView() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text('‹')
+          .fontSize(24)
+          .fontColor(this.p().ink)
+          .width(34)
+          .height(34)
+          .textAlign(TextAlign.Center)
+          .backgroundColor(withAlpha(this.p().card, 0.6))
+          .borderRadius(17)
+          .onClick(() => {
+            this.closeReader();
+          })
+        Column({ space: 2 }) {
+          Text(this.readerTitle.length > 0 ? this.readerTitle : t('阅读原文', 'Read article'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().ink)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Text(t('浏览器', 'Browser'))
+          .fontSize(10)
+          .fontColor(this.p().accent)
+          .padding({ left: 8, right: 8, top: 5, bottom: 5 })
+          .backgroundColor(this.p().accentSoft)
+          .borderRadius(10)
+          .onClick(() => {
+            this.openExternal(this.readerUrl);
+          })
+      }
+      .width('100%')
+
+      Stack({ alignContent: Alignment.Center }) {
+        Web({ src: this.readerUrl, controller: this.webCtrl })
+          .width('100%')
+          .height('100%')
+          .javaScriptAccess(true)
+          .domStorageAccess(true)
+          .onPageBegin(() => {
+            this.readerLoading = true;
+          })
+          .onPageEnd(() => {
+            this.readerLoading = false;
+            this.applyReaderStyle();
+          })
+        if (this.readerLoading) {
+          LoadingProgress()
+            .width(36)
+            .height(36)
+            .color(this.p().accent)
+        }
+      }
+      .layoutWeight(1)
+      .width('100%')
+      .borderRadius(14)
+      .clip(true)
+    }
+    .width('100%')
+    .height('100%')
+    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
   }
 
   private favId(item: McNewsItem): string {
@@ -72,9 +173,9 @@ export struct NewsPage {
         .onClick(() => {
           this.s.favNewsToggle(this.favId(item));
         })
-      MenuItem({ content: t('打开原文', 'Open article') })
+      MenuItem({ content: t('用浏览器打开', 'Open in browser') })
         .onClick(() => {
-          this.open(item);
+          this.openExternal(item.url ?? '');
         })
     }
   }
@@ -148,6 +249,9 @@ export struct NewsPage {
   }
 
   build() {
+    if (this.readerOpen) {
+      this.readerView()
+    } else {
     Column({ space: 8 }) {
       ClubHero()
       Column({ space: 8 }) {
@@ -260,5 +364,6 @@ export struct NewsPage {
     .width('100%')
     .height('100%')
     .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
+    }
   }
 }

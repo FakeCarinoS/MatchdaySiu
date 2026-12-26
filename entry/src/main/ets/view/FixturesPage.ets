@@ -85,6 +85,39 @@ function weekdayOffset(year: number, month: number, day: number): number {
   return (dt.getDay() + 6) % 7;
 }
 
+class McDateGroupSource implements IDataSource {
+  private groups: McDateGroup[] = [];
+  private listeners: DataChangeListener[] = [];
+
+  totalCount(): number {
+    return this.groups.length;
+  }
+
+  getData(index: number): McDateGroup {
+    return this.groups[index];
+  }
+
+  registerDataChangeListener(listener: DataChangeListener): void {
+    if (this.listeners.indexOf(listener) < 0) {
+      this.listeners.push(listener);
+    }
+  }
+
+  unregisterDataChangeListener(listener: DataChangeListener): void {
+    const index = this.listeners.indexOf(listener);
+    if (index >= 0) {
+      this.listeners.splice(index, 1);
+    }
+  }
+
+  setGroups(next: McDateGroup[]): void {
+    this.groups = next;
+    for (let i = 0; i < this.listeners.length; i++) {
+      this.listeners[i].onDataReloaded();
+    }
+  }
+}
+
 @ComponentV2
 export struct FixturesPage {
   @Local s: AppStore = store();
@@ -112,12 +145,25 @@ export struct FixturesPage {
   private filterCache: McMatch[] = [];
   private groupKey: string = '';
   private groupCache: McDateGroup[] = [];
+  private groupSource: McDateGroupSource = new McDateGroupSource();
+  private groupSourceKey: string = '';
   private monthKey: string = '';
   private monthCache: McMonthGroup[] = [];
   private scroller: Scroller = new Scroller();
 
-  @Monitor('query', 'comp', 'status', 'viewMode', 'pickedDate', 'focus', 'monthPicked', 'confirmedOnly')
+  private syncGroupSource(): void {
+    const next = this.groups();
+    const key = `${this.filterKey}|${this.shown}|${this.s.monthsVersion}|${this.s.liveAt}|${this.s.homeId}`;
+    if (key !== this.groupSourceKey) {
+      this.groupSourceKey = key;
+      this.groupSource.setGroups(next);
+    }
+  }
+
+  @Monitor('query', 'comp', 'status', 'viewMode', 'pickedDate', 'focus', 'monthPicked', 'confirmedOnly', 'shown',
+    's.monthsVersion', 's.liveAt', 's.homeId')
   onFilterChanged(): void {
+    this.syncGroupSource();
     this.scroller.scrollEdge(Edge.Top);
     setTimeout(() => {
       this.scroller.scrollEdge(Edge.Top);
@@ -1336,6 +1382,7 @@ export struct FixturesPage {
   }
 
   aboutToAppear(): void {
+    this.syncGroupSource();
     this.openPending();
     this.tickCountdown();
     this.cdTimer = setInterval(() => {
@@ -1795,6 +1842,9 @@ export struct FixturesPage {
               Text(t(`${this.s.totalMatches()} 场比赛 · 时间均为北京时间`, `${this.s.totalMatches()} matches · Beijing time`))
                 .fontSize(11)
                 .fontColor(this.p().muted);
+              Text(this.s.dataStampText())
+                .fontSize(9)
+                .fontColor(this.p().muted);
             }
             .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
@@ -1889,7 +1939,7 @@ export struct FixturesPage {
               .border({ width: 1, color: this.s.edgeColor() })
             }
           } else {
-            ForEach(this.groups(), (group: McDateGroup) => {
+            LazyForEach(this.groupSource, (group: McDateGroup) => {
               ListItemGroup({ header: this.groupHeader(group), space: 6 }) {
                 ForEach(group.matches, (m: McMatch) => {
                   ListItem() {

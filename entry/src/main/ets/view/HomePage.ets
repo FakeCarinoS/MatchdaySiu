@@ -743,6 +743,11 @@ export struct HomePage {
         }
         .width('100%')
 
+        Text(this.s.dataStampText())
+          .fontSize(9)
+          .fontColor(this.p().muted)
+          .width('100%')
+
         Row() {
           Text(this.edit ? t('编辑主页卡片', 'Editing home cards') : t('定制你的主页', 'Your home'))
             .fontSize(11)

@@ -52,11 +52,11 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 | Squad | Pitch formation map for the regular XI and the last match XI (drawn from original coordinates), player profiles and bench |
 | Team Data | Domestic and Champions League record cards, goals for/against per game vs. league average, top three for goals / assists / cards / market value, total squad value, transfers in and out |
 | Club | Club profile (full name, city, stadium capacity, coach, squad size, total value, website, primary colour) and trophy room |
-| News | Embedded news feed; unread badges and read state persisted; tap to open the original article in the system browser |
+| News | Embedded news feed; unread badges and read state persisted; in-app Web reader (hides clutter, follows font scale) with the system browser as a secondary option |
 | Settings | Chinese / English, three themes, three density levels, frosted glass toggle, home team switch, custom background image, live status, ESPN mirror URL, refresh interval, `.ics` export, reset to defaults |
 
 - **Offline first**: all static data (fixtures, standings, squads, players, news snapshot, club and league crests) is bundled in `rawfile`, so the app is fully usable on first launch.
-- **Live updates**: scores, standings and news are refreshed from ESPN's public endpoints and cached in the app sandbox, restored per data source.
+- **Live updates**: scores, standings and news are refreshed through a pluggable `MatchProvider` (currently `EspnProvider`, with automatic ESPN / mirror fallback) and cached in the app sandbox; screens show the data timestamp.
 - **Home team in sync**: switching the home team refreshes Home, Fixtures, Standings, Squad, Team Data, Club and News together.
 - **Calendar integration**: write matches to the system calendar with kick-off reminders, or export your club's fixtures as an `.ics` file.
 
@@ -168,6 +168,7 @@ The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provide
 - [Architecture](docs/ARCHITECTURE.md) (Chinese)
 - [Data notes](docs/DATA.md) (Chinese)
 - [Changelog](CHANGELOG.md)
+- [Third-party NOTICE](NOTICE)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [Code of Conduct](CODE_OF_CONDUCT.md)

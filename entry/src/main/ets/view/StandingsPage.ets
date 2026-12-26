@@ -204,6 +204,9 @@ export struct StandingsPage {
             : t('完整积分榜 · 主队行高亮', 'Full tables · your club highlighted'))
               .fontSize(11)
               .fontColor(this.p().muted)
+            Text(this.s.dataStampText())
+              .fontSize(9)
+              .fontColor(this.p().muted)
             Row({ space: 6 }) {
               if (this.isUcl()) {
                 Text(t('排序规则', 'Rules'))

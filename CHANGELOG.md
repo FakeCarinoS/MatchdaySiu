@@ -4,6 +4,20 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- 新增 `NOTICE`：说明 ESPN 数据来源、第三方名称与素材权利归属、非官方声明及设计致谢。
+- 新增 `MatchProvider` 抽象层与 `EspnProvider` 实现（`service/provider/`），主站与镜像地址改为候选列表，请求失败自动降级；`Live.ets` 收敛为刷新编排与缓存写入。
+- “主队动态”新增应用内 ArkWeb 阅读器：隐藏导航/弹窗等干扰元素、正文字号跟随设置，系统浏览器降为次要入口。
+- 主页 / 赛程 / 排名标题区展示“实时数据 · 截至 X / 内嵌快照 · X”数据时间戳。
+
+### Changed
+
+- 赛程列表改为 `LazyForEach` + 自定义 `IDataSource`（`McDateGroupSource`），筛选、月份加载与实时数据变化时重载分组数据源。
+- 刷新间隔在读取设置时统一 clamp 到 5～60 分钟；联网刷新全部失败时不再覆盖上次成功时间戳。
+
 ## [0.1.1] - 2026-12-26
 
 首个公开版本（HarmonyOS 26.0.0 / API 26）。

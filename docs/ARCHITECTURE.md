@@ -55,8 +55,12 @@ entry/src/main/
 ## 数据与网络
 
 - **内嵌快照**：`resources/rawfile/data/matches/YYYY-MM.json` 按月分片，`meta.json` 保存赛季、赛事、主队列表与月度索引；其余 JSON 按模块拆分，按需加载（例如球员照片分片 `player_photos_N.json`）。
-- **联网刷新**：`service/Live.ets` 使用 `@kit.NetworkKit` HTTP 请求 ESPN 比分、积分榜与新闻接口，解析后通过 `AppStore.applyLive()` 合并，并写入 `filesDir/live.json` 缓存。
+- **联网刷新**：`service/Live.ets` 只做编排（主队联赛优先、分批请求、缓存写入、提醒同步、时间戳语义），具体抓取交给可插拔的 `MatchProvider`：
+  - `service/provider/MatchProvider.ets` 定义 `fetchFixtures` / `fetchStandings` / `fetchNews` / `abort` 接口；
+  - `service/provider/EspnProvider.ets` 是 ESPN 实现，内部维护主站与镜像候选列表，单次请求失败后自动切换到另一候选；未来接入 Football-Data.org / TheSportsDB 只需新增实现并在 `createProvider()` 注册。
+  - 刷新全部失败时保留原有数据与上次成功时间戳，不覆盖 `liveAt`，页面继续使用内嵌快照；三方页面通过 `dataStampText()` 显示数据时间。
 - **缓存隔离**：缓存记录数据源与时间戳，启动时根据当前镜像配置决定是否恢复。
+- **列表渲染**：赛程列表使用 `LazyForEach` + 自定义 `IDataSource`（`McDateGroupSource`）按日期分组懒加载，筛选/月份/实时数据变化时通过 `@Monitor` 触发数据源刷新。
 - **数据模型**：所有 JSON 结构在 `model/Types.ets` 中以 `interface` 声明，解析后按字段类型归一化。
 
 ## 持久化与导出

@@ -53,6 +53,8 @@ export const MODULES: string[] = [
 
 export const DOCK_MIN: number = 2;
 export const DOCK_MAX: number = 5;
+export const REFRESH_MIN_MINUTES: number = 5;
+export const REFRESH_MAX_MINUTES: number = 60;
 
 @ObservedV2
 export class AppStore {
@@ -312,6 +314,17 @@ export class AppStore {
       return this.snapshot.total_matches ?? this.monthMatches.length;
     }
     return (this.snapshot.matches ?? []).length;
+  }
+
+  dataStampText(): string {
+    const en = this.lang === 'en';
+    if (this.liveAtMs > 0 && this.liveAt.length > 0) {
+      return en ? `Live data · updated ${this.liveAt}` : `实时数据 · 截至 ${this.liveAt}`;
+    }
+    const snap = this.snapshot.generated_local ?? '';
+    return snap.length > 0
+      ? (en ? `Bundled snapshot · ${snap}` : `内嵌快照 · ${snap}`)
+      : (en ? 'Bundled snapshot' : '内嵌快照');
   }
 
   hasMonth(month: string): boolean {
@@ -1161,7 +1174,10 @@ export class AppStore {
         this.quietEnd = this.num(map['quietEnd'], 7);
         this.autoTheme = this.bool(map['autoTheme'], false);
         this.netRefresh = this.bool(map['netRefresh'], true);
-        this.refreshMinutes = this.num(map['refreshMinutes'], 10);
+        const refreshMins = this.num(map['refreshMinutes'], 10);
+        this.refreshMinutes = Number.isNaN(refreshMins)
+          ? 10
+          : Math.min(REFRESH_MAX_MINUTES, Math.max(REFRESH_MIN_MINUTES, Math.round(refreshMins)));
         this.proxy = this.str(map['proxy'], '');
         this.provider = this.str(map['provider'], 'espn');
         this.mirror = this.str(map['mirror'], '');

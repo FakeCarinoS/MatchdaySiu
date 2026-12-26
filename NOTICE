@@ -1,0 +1,28 @@
+NOTICE
+
+MatchdaySiu
+Copyright (c) 2026 FakeCarinoS
+
+This product includes data and assets derived from third-party sources:
+
+1. Data source
+   Fixtures, standings, team data, news headlines and related metadata are
+   obtained from ESPN public pages and endpoints. MatchdaySiu is an
+   independent, unofficial project and is not affiliated with, endorsed by,
+   or sponsored by ESPN, any football club, league or governing body.
+
+2. Third-party names, marks and media
+   Club names, crests, league logos, player photos, news text and other
+   media remain the property of their respective rights holders (including
+   ESPN, clubs, leagues and governing bodies). They are included only for
+   learning and personal, non-commercial use. Rights holders may contact the
+   maintainer to request removal.
+
+3. Interface and interaction design reference
+   UI and interaction design are inspired by MatchdaySiuuu (HTML version)
+   by HyperPML: https://github.com/HyperPML/MatchdaySiuuu
+
+4. License
+   The original source code of this project is licensed under the Apache
+   License, Version 2.0 (see LICENSE). This NOTICE does not modify or extend
+   any third-party license terms.
