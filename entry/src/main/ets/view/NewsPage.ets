@@ -11,7 +11,6 @@ import { ClubHero } from '../view/ClubHero';
 export struct NewsPage {
   @Local s: AppStore = store();
   @Local filter: string = 'all';
-  @Local readerOpen: boolean = false;
   @Local readerUrl: string = '';
   @Local readerTitle: string = '';
   @Local readerLoading: boolean = true;
@@ -58,7 +57,7 @@ export struct NewsPage {
     this.readerUrl = url;
     this.readerTitle = item.headline ?? '';
     this.readerLoading = true;
-    this.readerOpen = true;
+    this.s.newsReaderOpen = true;
   }
 
   private openExternal(url: string): void {
@@ -74,7 +73,7 @@ export struct NewsPage {
   }
 
   private closeReader(): void {
-    this.readerOpen = false;
+    this.s.newsReaderOpen = false;
     this.readerTitle = '';
     this.readerLoading = true;
   }
@@ -249,7 +248,7 @@ export struct NewsPage {
   }
 
   build() {
-    if (this.readerOpen) {
+    if (this.s.newsReaderOpen) {
       this.readerView()
     } else {
     Column({ space: 8 }) {
@@ -348,11 +347,6 @@ export struct NewsPage {
               this.newsRow(item)
             }
           }, (item: McNewsItem) => `${item.id ?? 0}`)
-          ListItem() {
-            Column()
-              .width('100%')
-              .height(this.s.contentBottom - 48)
-          }
         }
         .lanes(this.expanded() ? 2 : 1, 8)
         .cachedCount(6)
@@ -363,7 +357,7 @@ export struct NewsPage {
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
+    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
     }
   }
 }

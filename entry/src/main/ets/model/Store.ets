@@ -103,6 +103,7 @@ export class AppStore {
   @Trace pendingMatchId: string = '';
   @Trace settingsPage: string = '';
   @Trace overlayDepth: number = 0;
+  @Trace newsReaderOpen: boolean = false;
   @Trace lookAt: number = 0;
   @Trace wallAccent: string = '#0A59F7';
   @Trace wallSoft: string = '#E8F0FE';

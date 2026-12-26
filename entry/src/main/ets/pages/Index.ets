@@ -45,6 +45,10 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.s.newsReaderOpen) {
+      this.s.newsReaderOpen = false;
+      return true;
+    }
     if (this.s.module !== 'home') {
       this.s.module = 'home';
       return true;
@@ -593,8 +597,8 @@ struct Index {
         .height('100%')
         .justifyContent(FlexAlign.End)
         .hitTestBehavior(HitTestMode.Transparent)
-        .opacity(this.s.overlayDepth > 0 ? 0 : 1)
-        .visibility(this.s.overlayDepth > 0 ? Visibility.Hidden : Visibility.Visible)
+        .opacity(this.s.overlayDepth > 0 || this.s.newsReaderOpen ? 0 : 1)
+        .visibility(this.s.overlayDepth > 0 || this.s.newsReaderOpen ? Visibility.Hidden : Visibility.Visible)
         .animation({ duration: 180, curve: Curve.FastOutSlowIn })
       }
     }

@@ -29,8 +29,7 @@ export struct FloatingDock {
   }
 
   private activeIndex(): number {
-    const index = this.items().indexOf(this.s.module);
-    return index < 0 ? 0 : index;
+    return this.items().indexOf(this.s.module);
   }
 
   @Builder
@@ -58,6 +57,11 @@ export struct FloatingDock {
     .accessibilityGroup(true)
     .accessibilityText(moduleLabel(key))
     .accessibilityLevel('yes')
+    .onClick(() => {
+      if (this.s.module !== key) {
+        this.s.module = key;
+      }
+    })
   }
 
   build() {
@@ -88,9 +92,6 @@ export struct FloatingDock {
       .onChange((index: number) => {
         const list = this.items();
         if (index < 0 || index >= list.length) {
-          return;
-        }
-        if (index === this.activeIndex()) {
           return;
         }
         if (list[index] !== this.s.module) {
