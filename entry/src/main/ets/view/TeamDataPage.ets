@@ -6,6 +6,7 @@ import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
 import { PlayerCard } from './PlayerCard';
+import { PlayerRenamePanel } from './PlayerRenamePanel';
 
 @ComponentV2
 export struct TeamDataPage {
@@ -14,6 +15,7 @@ export struct TeamDataPage {
   @Local showAllIn: boolean = false;
   @Local showAllOut: boolean = false;
   @Local cardOpen: boolean = false;
+  @Local renameMode: boolean = false;
   @Local picked: McPlayer = {};
 
   private openLeader(item: McLeader): void {
@@ -37,16 +39,49 @@ export struct TeamDataPage {
     this.cardOpen = true;
   }
 
+  private openLeaderRename(item: McLeader): void {
+    this.picked = {
+      id: item.id ?? '',
+      name: item.name ?? '',
+      jersey: item.jersey ?? '',
+      position_name: item.position_name ?? '',
+      photo_id: item.photo_id ?? '',
+    };
+    this.renameMode = true;
+    this.cardOpen = true;
+  }
+
+  private openTransferRename(item: McTransfer): void {
+    this.picked = {
+      id: item.player_id ?? item.player ?? '',
+      name: item.player ?? '',
+      position_name: item.position ?? '',
+      age: item.age,
+    };
+    this.renameMode = true;
+    this.cardOpen = true;
+  }
+
   @Builder
   playerSheet() {
     Column() {
-      PlayerCard({
-        player: this.picked,
-        season: this.picked,
-      })
+      if (this.renameMode) {
+        PlayerRenamePanel({
+          player: this.picked,
+          onClose: () => {
+            this.cardOpen = false;
+            this.renameMode = false;
+          },
+        })
+      } else {
+        PlayerCard({
+          player: this.picked,
+          season: this.picked,
+        })
+      }
     }
     .width('100%')
-    .padding({ top: 16, bottom: 20 })
+    .padding({ top: this.renameMode ? 8 : 16, bottom: this.renameMode ? 8 : 20 })
     .alignItems(HorizontalAlign.Center)
   }
 
@@ -229,8 +264,12 @@ export struct TeamDataPage {
     .width('100%')
     .padding({ top: 8, bottom: 8 })
     .onClick(() => {
+      this.renameMode = false;
       this.openLeader(item);
     })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      this.openLeaderRename(item);
+    }))
   }
 
   @Builder
@@ -266,8 +305,12 @@ export struct TeamDataPage {
     .width('100%')
     .padding({ top: 7, bottom: 7 })
     .onClick(() => {
+      this.renameMode = false;
       this.openTransfer(item);
     })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      this.openTransferRename(item);
+    }))
   }
 
   build() {

@@ -1,4 +1,5 @@
-import { AppStore, HOME_CARDS, store } from '../model/Store';
+import { AppStore, store } from '../model/Store';
+import { HOME_CARDS } from '../model/StoreConfig';
 import { McLeader, McMatch, McPlayer, McStandingRow } from '../model/Types';
 import { McPalette, withAlpha } from '../common/Theme';
 import { compLabel, moduleLabel, t, weekLabel } from '../common/I18n';

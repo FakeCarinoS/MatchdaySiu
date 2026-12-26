@@ -20,11 +20,47 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { applyBarStyle } from '../common/Window';
 import { preferences } from '@kit.ArkData';
 import { store } from '../model/Store';
+import { stopLiveView } from '../service/LiveView';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private handleDeepLink(want: Want): void {
+    const params = want.parameters;
+    if (params !== undefined) {
+      const target = params['targetPage'];
+      if (typeof target === 'string' && target === 'fixtures') {
+        store().module = 'fixtures';
+        const mid = params['matchId'];
+        if (typeof mid === 'string' && mid.length > 0) {
+          store().pendingMatchId = mid;
+        }
+        return;
+      }
+    }
+    const uri = want.uri ?? '';
+    if (!uri.startsWith('matchdaysiu://match')) {
+      return;
+    }
+    let rest = uri.substring('matchdaysiu://match'.length);
+    if (rest.startsWith('/')) {
+      rest = rest.substring(1);
+    }
+    if (rest.startsWith('?id=')) {
+      rest = rest.substring(4);
+    }
+    if (rest.indexOf('?') >= 0) {
+      rest = rest.substring(0, rest.indexOf('?'));
+    }
+    if (rest.length === 0) {
+      return;
+    }
+    store().pendingMatchId = decodeURIComponent(rest);
+    store().module = 'fixtures';
+  }
+
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.handleDeepLink(want);
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
@@ -53,7 +89,12 @@ export default class EntryAbility extends UIAbility {
     });
   }
 
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    this.handleDeepLink(want);
+  }
+
   onDestroy(): void {
+    stopLiveView();
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
   }
 

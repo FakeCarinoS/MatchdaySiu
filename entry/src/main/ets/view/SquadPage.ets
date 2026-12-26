@@ -5,6 +5,7 @@ import { McPalette, withAlpha } from '../common/Theme';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { PlayerCard } from './PlayerCard';
+import { PlayerRenamePanel } from './PlayerRenamePanel';
 import { ClubHero } from '../view/ClubHero';
 
 @ComponentV2
@@ -14,6 +15,8 @@ export struct SquadPage {
   @Local pinnedId: string = '';
   @Local pinnedBench: boolean = false;
   @Local pressId: string = '';
+  @Local renameOpen: boolean = false;
+  @Local renamePlayer: McPlayer = {};
   @Local pitchW: number = 0;
   @Local pitchH: number = 0;
   @Local cardH: number = 190;
@@ -311,6 +314,11 @@ export struct SquadPage {
     this.pressId = '';
   }
 
+  private openRename(player: McPlayer): void {
+    this.renamePlayer = player;
+    this.renameOpen = true;
+  }
+
   private togglePin(player: McPlayer, fromBench: boolean): void {
     const id = player.id ?? '';
     const same = this.pinnedId === id && this.pinnedBench === fromBench;
@@ -399,6 +407,9 @@ export struct SquadPage {
         this.pressId = '';
       }
     })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      this.openRename(player);
+    }))
   }
 
   private seasonOf(player: McPlayer): McPlayer {
@@ -538,6 +549,9 @@ export struct SquadPage {
     .onClick(() => {
       this.togglePin(player, true);
     })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      this.openRename(player);
+    }))
   }
 
   @Builder
@@ -686,5 +700,21 @@ export struct SquadPage {
     .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.clearPopover(); this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
     .width('100%')
     .height('100%')
+    .bindSheet($$this.renameOpen, this.renameSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: this.s.surface(),
+    })
+  }
+
+  @Builder
+  renameSheet() {
+    PlayerRenamePanel({
+      player: this.renamePlayer,
+      onClose: () => {
+        this.renameOpen = false;
+      },
+    })
   }
 }

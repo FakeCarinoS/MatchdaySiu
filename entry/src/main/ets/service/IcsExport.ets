@@ -1,10 +1,11 @@
 import { fileIo, picker } from '@kit.CoreFileKit';
 import { UIContext } from '@kit.ArkUI';
+import { taskpool } from '@kit.ArkTS';
 import { AppStore } from '../model/Store';
 import { compLabel, t } from '../common/I18n';
 import { icsAlarm, icsDayAfter, icsEscape, icsFold, icsPlus } from './IcsFormat';
 
-export function buildIcsBody(s: AppStore, includePast: boolean): string {
+function collectIcsLines(s: AppStore, includePast: boolean): string[] {
   const lines: string[] = [];
   lines.push('BEGIN:VCALENDAR');
   lines.push('VERSION:2.0');
@@ -55,7 +56,42 @@ export function buildIcsBody(s: AppStore, includePast: boolean): string {
     lines.push('END:VEVENT');
   }
   lines.push('END:VCALENDAR');
-  return lines.map((line: string) => icsFold(line)).join('\r\n') + '\r\n';
+  return lines;
+}
+
+@Concurrent
+export function foldIcsLines(lines: string[]): string {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.length <= 73) {
+      out.push(line);
+      continue;
+    }
+    out.push(line.substring(0, 73));
+    let rest = line.substring(73);
+    while (rest.length > 72) {
+      out.push(` ${rest.substring(0, 72)}`);
+      rest = rest.substring(72);
+    }
+    out.push(` ${rest}`);
+  }
+  return out.join('\r\n') + '\r\n';
+}
+
+export function buildIcsBody(s: AppStore, includePast: boolean): string {
+  return collectIcsLines(s, includePast).map((line: string) => icsFold(line)).join('\r\n') + '\r\n';
+}
+
+async function buildIcsBodyAsync(s: AppStore, includePast: boolean): Promise<string> {
+  const lines = collectIcsLines(s, includePast);
+  try {
+    const task = new taskpool.Task(foldIcsLines, lines);
+    const result = await taskpool.execute(task);
+    return result as string;
+  } catch (error) {
+    return buildIcsBody(s, includePast);
+  }
 }
 
 export async function exportHomeIcs(s: AppStore, includePast: boolean): Promise<string> {
@@ -63,7 +99,6 @@ export async function exportHomeIcs(s: AppStore, includePast: boolean): Promise<
   if (ctx === undefined) {
     return 'fail';
   }
-  const body = buildIcsBody(s, includePast);
   try {
     const options = new picker.DocumentSaveOptions();
     options.newFileNames = [`MatchdaySiu-${s.homeId}.ics`];
@@ -72,6 +107,7 @@ export async function exportHomeIcs(s: AppStore, includePast: boolean): Promise<
     if (uris.length === 0) {
       return 'cancel';
     }
+    const body = await buildIcsBodyAsync(s, includePast);
     const file = fileIo.openSync(uris[0], fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
     fileIo.writeSync(file.fd, body);
     fileIo.closeSync(file);

@@ -8,7 +8,7 @@ import { compLabel, moduleLabel, t } from '../common/I18n';
 import { moduleIcon } from '../common/Icons';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
-import { SettingsPage } from './SettingsPage';
+import lazy { SettingsPage } from './SettingsPage';
 
 interface McAvatarPreset {
   key: string;

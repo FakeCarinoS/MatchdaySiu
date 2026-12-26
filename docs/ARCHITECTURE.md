@@ -14,12 +14,17 @@
 AppScope/                     应用级配置与图标
 entry/src/main/
 ├── ets/
-│   ├── entryability/         EntryAbility：设置窗口样式、加载 pages/Index
+│   ├── entryability/         EntryAbility：设置窗口样式、加载 pages/Index、解析深链/卡片参数
+│   ├── entryformability/     EntryFormAbility：服务卡片数据读取与刷新
 │   ├── entrybackupability/   备份扩展
+│   ├── widget/pages/         ArkTS 服务卡片页面（NextMatchCard）
 │   ├── pages/Index.ets       唯一页面入口，负责启动初始化、响应式布局与模块切换
 │   ├── model/
 │   │   ├── Types.ets         所有 JSON 数据模型（interface）
-│   │   └── Store.ets         全局 AppStore 与业务逻辑（数据加载、筛选、持久化）
+│   │   ├── Store.ets         全局 AppStore 与业务逻辑（数据加载、筛选、状态）
+│   │   ├── StoreConfig.ets   首页卡片、模块、底栏与刷新间隔常量
+│   │   ├── SettingsCodec.ets 设置读写校验、序列化与重置字段
+│   │   └── NameCatalog.ets   中文名、自定义叫法与名称规范化
 │   ├── common/               主题、国际化、图标、响应式、动效、通用按钮/标签
 │   ├── service/
 │   │   ├── Live.ets          ESPN 联网刷新与缓存
@@ -29,6 +34,7 @@ entry/src/main/
 │   │   ├── IcsExport.ets     .ics 导出（文件选择器）
 │   │   └── IcsFormat.ets     纯 iCalendar 格式化函数（无 Kit 依赖，可单测）
 │   └── view/                 主页、赛程、排名、阵容、数据、俱乐部、新闻、设置等视图
+│       └── settings/         设置中心拆出的通知/底栏/数据更新/球员叫法/数据/关于子页
 └── resources/
     ├── base/ dark/           资源与深色配色
     └── rawfile/              内嵌数据、队徽、联赛标志
@@ -39,10 +45,11 @@ entry/src/main/
 1. `EntryAbility.onWindowStageCreate()` 设置沉浸式窗口样式并加载 `pages/Index`。
 2. `Index.aboutToAppear()` 调用 `AppStore.init(context)` 与断点 / 自动主题监听。
 3. `AppStore.init()` 依次完成：
+   - 读取关键快照（meta/standings/当前月赛程）并设置 `ready = true`；
    - 读取 `preferences('matchday')` 中的设置（语言、主题、主队、通知、刷新间隔等）；
-   - 读取 `rawfile/data` 中的赛季元数据、月度赛程、积分榜、阵容、俱乐部、球队数据、转会与新闻快照；
+   - 分帧异步加载其余约 3.7 MB 数据（squads/clubs/transfers/market/球员名/cards/team_stats/hotnews），通过 `@Trace dataVersion` 触发已挂载视图刷新；
    - 读取沙箱 `filesDir/live.json` 中的联网缓存并按数据源合并；
-   - `ready = true` 后渲染主界面。
+   - 非首页页面通过 `import lazy` 按需加载，首屏只加载主页与底栏。
 4. 首页 `Index` 根据窗口宽度与用户配置渲染左侧导航（宽屏）或底部导航（手机），并承载各模块视图。
 
 ## 状态与响应式刷新
@@ -65,10 +72,13 @@ entry/src/main/
 
 ## 持久化与导出
 
-- **设置**：`@kit.ArkData` preferences（文件名 `matchday`），采用 JSON 字符串整体存取。
+- **设置**：`@kit.ArkData` preferences（文件名 `matchday`），由 `SettingsCodec` 序列化/校验；UI 修改走 280ms 防抖写入，重置、切换数据源、页面隐藏时立即 flush。
 - **已读新闻**：随设置一起持久化。
 - **背景图**：系统图片选择器选中后复制到应用沙箱，重启保留。
-- **日历导出**：`IcsFormat.ets` 生成 RFC 5545 文本，`IcsExport.ets` 通过 `DocumentViewPicker` 保存 `.ics`。
+- **日历导出**：`IcsFormat.ets` 生成 RFC 5545 文本，`IcsExport.ets` 通过 `DocumentViewPicker` 保存 `.ics`；长行折行与拼接在 TaskPool 子线程完成。
+- **分享与深链**：比赛详情通过 `service/Share.ets` 调用 Share Kit 分享文本；`module.json5` 声明 `matchdaysiu://match/<id>` 隐式深链，`EntryAbility` 解析后写入 `pendingMatchId` 并切到赛程页。
+- **服务卡片**：`form_config.json` 声明 `NextMatchCard`（2×2 / 2×4），`EntryFormAbility` 从 preferences 的 `card_cache` 读取下一场主队信息；`AppStore` 在主队/语言/实时数据变化时刷新该缓存。卡片点击通过 `postCardAction` 路由到 `EntryAbility` 并打开对应比赛详情。
+- **实况窗**：`service/LiveView.ets` 在主队比赛进行中调用 Live View Kit 的 SCORE 模板创建/更新本地实况窗，比赛结束后停止；调用前检查 `isLiveViewEnabled()`，未开通权益或关闭开关时静默降级。实况窗展示依赖 AGC 开通「实况窗服务」权益，后台更新需后续接入 Push Kit。
 - **系统日历**：`Calendar.ets` 申请日历读写权限后创建本地账户事件并设置提醒。
 
 ## 测试

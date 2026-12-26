@@ -139,6 +139,30 @@
     {
       "name": "ucl_rules",
       "value": "依次比较：①积分 ②净胜球 ③进球数 ④客场进球 ⑤胜场数 ⑥客场胜场数 ⑦纪律分 ⑧俱乐部系数。\n\n前 8 名直接晋级 16 强，9-24 名进入淘汰赛附加赛（9-16 为种子队），25-36 名淘汰。"
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "下一场主队赛程服务卡片"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "下一场赛程"
+    },
+    {
+      "name": "next_match_card_name",
+      "value": "下一场主队比赛"
+    },
+    {
+      "name": "next_match_card_desc",
+      "value": "桌面显示下一场主队比赛与时间"
+    },
+    {
+      "name": "next_match_card_title",
+      "value": "下一场 · 主队"
+    },
+    {
+      "name": "next_match_card_empty",
+      "value": "打开应用查看主队赛程"
     }
   ]
 }

@@ -1,0 +1,237 @@
+import { DOCK_MAX, MODULES, REFRESH_MAX_MINUTES, REFRESH_MIN_MINUTES } from './StoreConfig';
+
+export interface McSettingsTarget {
+  lang: string;
+  theme: string;
+  customBg: string;
+  frosted: boolean;
+  glass: number;
+  glassStrength: number;
+  cardOpacity: number;
+  effectMode: string;
+  imStyle: number;
+  homeCards: string[];
+  dockModules: string[];
+  dockStyle: string;
+  bgVeilStrength: number;
+  glow: boolean;
+  nickname: string;
+  avatarUri: string;
+  avatarPreset: string;
+  quickHidden: string[];
+  followIds: string[];
+  favMatches: string[];
+  favNews: string[];
+  notifyMatch: boolean;
+  notifyScore: boolean;
+  notifyNews: boolean;
+  notifyLiveView: boolean;
+  quietStart: number;
+  quietEnd: number;
+  autoTheme: boolean;
+  netRefresh: boolean;
+  refreshMinutes: number;
+  proxy: string;
+  provider: string;
+  mirror: string;
+  readNews: string[];
+  fontScale: number;
+  homeId: string;
+  bgUri: string;
+
+  refreshWallAccent(uri: string): void;
+
+  applyColorMode(): void;
+
+  applyFontScale(): void;
+}
+
+export interface McResetTarget extends McSettingsTarget {
+  clearCache(kind: string): void;
+}
+
+function str(value: string | number | boolean | undefined, fallback: string): string {
+  if (value === undefined) {
+    return fallback;
+  }
+  return typeof value === 'string' ? value : `${value}`;
+}
+
+function num(value: string | number | boolean | undefined, fallback: number): number {
+  if (value === undefined) {
+    return fallback;
+  }
+  return typeof value === 'number' ? value : Number.parseFloat(`${value}`);
+}
+
+function bool(value: string | number | boolean | undefined, fallback: boolean): boolean {
+  if (value === undefined) {
+    return fallback;
+  }
+  return typeof value === 'boolean' ? value : `${value}` === 'true';
+}
+
+export function sanitizeDockModules(raw: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const key = raw[i];
+    if (key === 'home' || key === 'settings' || MODULES.indexOf(key) < 0 || out.indexOf(key) >= 0) {
+      continue;
+    }
+    out.push(key);
+    if (out.length >= DOCK_MAX - 2) {
+      break;
+    }
+  }
+  return out;
+}
+
+export function applyStoredSettings(target: McSettingsTarget, text: string): void {
+  if (text.length === 0) {
+    return;
+  }
+  try {
+    const map = JSON.parse(text) as Record<string, string | number | boolean>;
+    const rawLang = str(map['lang'], 'system');
+    target.lang = rawLang === 'zh' || rawLang === 'en' ? rawLang : 'system';
+    target.theme = str(map['theme'], 'paper');
+    target.customBg = str(map['customBg'], '#EEF3E8');
+    if (target.theme === 'wall' && target.bgUri.length > 0) {
+      target.refreshWallAccent(target.bgUri);
+    }
+    target.frosted = bool(map['frosted'], true);
+    const glassLevel = num(map['glass'], 2);
+    target.glass = Number.isNaN(glassLevel) ? 2 : Math.min(3, Math.max(0, Math.round(glassLevel)));
+    const strength = num(map['glassStrength'], 62);
+    target.glassStrength = Number.isNaN(strength) ? 62 : Math.min(100, Math.max(0, Math.round(strength)));
+    const cardAlpha = num(map['cardOpacity'], 100);
+    target.cardOpacity = Number.isNaN(cardAlpha) ? 100 : Math.min(100, Math.max(50, Math.round(cardAlpha)));
+    target.effectMode = str(map['effectMode'], 'synthetic');
+    const imLevel = num(map['imStyle'], 1);
+    target.imStyle = Number.isNaN(imLevel) ? 1 : Math.min(4, Math.max(0, Math.round(imLevel)));
+    target.dockStyle = str(map['dockStyle'], 'float');
+    const dockRaw = str(map['dockModules'], '');
+    target.dockModules = sanitizeDockModules(dockRaw.length > 0 ? dockRaw.split('|') : []);
+    const cardRaw = str(map['homeCards'], '');
+    target.homeCards = cardRaw.length > 0 ? cardRaw.split('|') : [];
+    target.bgVeilStrength = num(map['bgVeil'], 62);
+    target.glow = bool(map['glow'], false);
+    target.nickname = str(map['nickname'], '');
+    target.avatarUri = str(map['avatar'], '');
+    target.avatarPreset = str(map['avatarPreset'], '');
+    const quickRaw = str(map['quickHide'], '');
+    target.quickHidden = quickRaw.length > 0 ? quickRaw.split('|') : [];
+    const followRaw = str(map['follow'], '');
+    target.followIds = followRaw.length > 0 ? followRaw.split('|') : [];
+    const favMatchRaw = str(map['favMatches'], '');
+    target.favMatches = favMatchRaw.length > 0 ? favMatchRaw.split('|') : [];
+    const favNewsRaw = str(map['favNews'], '');
+    target.favNews = favNewsRaw.length > 0 ? favNewsRaw.split('|') : [];
+    target.notifyMatch = bool(map['notifyMatch'], true);
+    target.notifyScore = bool(map['notifyScore'], true);
+    target.notifyNews = bool(map['notifyNews'], false);
+    target.notifyLiveView = bool(map['notifyLiveView'], true);
+    target.quietStart = num(map['quietStart'], 23);
+    target.quietEnd = num(map['quietEnd'], 7);
+    target.autoTheme = bool(map['autoTheme'], false);
+    target.netRefresh = bool(map['netRefresh'], true);
+    const refreshMins = num(map['refreshMinutes'], 10);
+    target.refreshMinutes = Number.isNaN(refreshMins)
+      ? 10
+      : Math.min(REFRESH_MAX_MINUTES, Math.max(REFRESH_MIN_MINUTES, Math.round(refreshMins)));
+    target.proxy = str(map['proxy'], '');
+    const rawProvider = str(map['provider'], 'auto');
+    target.provider = rawProvider === 'espn_mirror' ? 'auto' : rawProvider;
+    target.mirror = str(map['mirror'], '');
+    const readRaw = str(map['readNews'], '');
+    target.readNews = readRaw.length > 0 ? readRaw.split('|') : [];
+    const scale = num(map['fontScale'], 1);
+    target.fontScale = Number.isNaN(scale) ? 1 : Math.min(1.2, Math.max(0.9, Math.round(scale * 10) / 10));
+    target.applyColorMode();
+    target.applyFontScale();
+  } catch (error) {
+    target.readNews = [];
+  }
+}
+
+export function serializeSettings(target: McSettingsTarget): string {
+  const map: Record<string, string | number | boolean> = {
+    'lang': target.lang,
+    'theme': target.theme,
+    'customBg': target.customBg,
+    'frosted': target.frosted,
+    'glass': target.glass,
+    'glassStrength': target.glassStrength,
+    'cardOpacity': target.cardOpacity,
+    'effectMode': target.effectMode,
+    'imStyle': target.imStyle,
+    'dockStyle': target.dockStyle,
+    'dockModules': target.dockModules.join('|'),
+    'homeCards': target.homeCards.join('|'),
+    'bgVeil': `${target.bgVeilStrength}`,
+    'glow': target.glow ? '1' : '0',
+    'nickname': target.nickname,
+    'avatar': target.avatarUri,
+    'avatarPreset': target.avatarPreset,
+    'quickHide': target.quickHidden.join('|'),
+    'follow': target.followIds.join('|'),
+    'favMatches': target.favMatches.join('|'),
+    'favNews': target.favNews.join('|'),
+    'notifyMatch': target.notifyMatch,
+    'notifyScore': target.notifyScore,
+    'notifyNews': target.notifyNews,
+    'notifyLiveView': target.notifyLiveView,
+    'quietStart': target.quietStart,
+    'quietEnd': target.quietEnd,
+    'autoTheme': target.autoTheme,
+    'netRefresh': target.netRefresh,
+    'refreshMinutes': target.refreshMinutes,
+    'provider': target.provider,
+    'mirror': target.mirror,
+    'readNews': target.readNews.join('|'),
+    'fontScale': `${target.fontScale}`,
+  };
+  return JSON.stringify(map);
+}
+
+export function resetAppearanceFields(target: McResetTarget): void {
+  target.theme = 'paper';
+  target.autoTheme = false;
+  target.customBg = '#EEF3E8';
+  target.frosted = true;
+  target.glass = 2;
+  target.glassStrength = 62;
+  target.cardOpacity = 100;
+  target.effectMode = 'synthetic';
+  target.imStyle = 1;
+  target.bgVeilStrength = 62;
+  target.glow = false;
+  target.dockStyle = 'float';
+  target.dockModules = [];
+  target.homeCards = [];
+  target.quickHidden = [];
+  target.fontScale = 1;
+}
+
+export function resetAllSettingsFields(target: McResetTarget, defaultHomeId: string): void {
+  resetAppearanceFields(target);
+  target.lang = 'system';
+  target.netRefresh = true;
+  target.refreshMinutes = 10;
+  target.provider = 'auto';
+  target.mirror = '';
+  target.notifyMatch = true;
+  target.notifyScore = true;
+  target.notifyNews = false;
+  target.notifyLiveView = true;
+  target.quietStart = 23;
+  target.quietEnd = 7;
+  target.readNews = [];
+  target.followIds = [];
+  target.favMatches = [];
+  target.favNews = [];
+  target.nickname = '';
+  target.avatarUri = '';
+  target.avatarPreset = '';
+  target.homeId = defaultHomeId;
+}

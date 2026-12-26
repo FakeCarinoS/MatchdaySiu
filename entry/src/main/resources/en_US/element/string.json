@@ -139,6 +139,30 @@
     {
       "name": "ucl_rules",
       "value": "Tie-breakers in order: 1) points 2) goal difference 3) goals scored 4) away goals 5) wins 6) away wins 7) disciplinary points 8) club coefficient.\n\nTop 8 advance directly to the round of 16, 9-24 enter the knockout play-offs (9-16 seeded), 25-36 are eliminated."
+    },
+    {
+      "name": "EntryFormAbility_desc",
+      "value": "Next home fixture service card"
+    },
+    {
+      "name": "EntryFormAbility_label",
+      "value": "Next fixture"
+    },
+    {
+      "name": "next_match_card_name",
+      "value": "Next home match"
+    },
+    {
+      "name": "next_match_card_desc",
+      "value": "Shows the next home fixture and kick-off time"
+    },
+    {
+      "name": "next_match_card_title",
+      "value": "Next match"
+    },
+    {
+      "name": "next_match_card_empty",
+      "value": "Open app to view fixtures"
     }
   ]
 }

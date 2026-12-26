@@ -9,6 +9,7 @@ import { isExpanded, isRail, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { refreshLive } from '../service/Live';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
+import { matchShareText, sharePlainText } from '../service/Share';
 import { ClubHero } from '../view/ClubHero';
 
 interface McDateGroup {
@@ -132,6 +133,8 @@ export struct FixturesPage {
   @Local detailOpen: boolean = false;
   @Local detailMatch: McMatch | undefined = undefined;
   @Local query: string = '';
+  @Local searchDraft: string = '';
+  private searchTimer: number = -1;
   @Local pulling: boolean = false;
   @Local cdText: string = '';
   @Local filterOpen: boolean = false;
@@ -215,7 +218,12 @@ export struct FixturesPage {
     this.monthPicked = '';
     this.confirmedOnly = false;
     this.pickedDate = '';
+    if (this.searchTimer !== -1) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = -1;
+    }
     this.query = '';
+    this.searchDraft = '';
   }
 
   private focusHit(m: McMatch): boolean {
@@ -887,21 +895,43 @@ export struct FixturesPage {
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
+  private shareDetail(): void {
+    const m = this.detailMatch;
+    if (m === undefined) {
+      return;
+    }
+    sharePlainText(this.s, matchShareText(this.s, m)).catch(() => {
+      this.getUIContext().getPromptAction().showToast({ message: t('分享不可用', 'Share unavailable') });
+    });
+  }
+
   @Builder
   detailSheet() {
     Scroll() {
       Column({ space: 12 }) {
         if (this.detailMatch !== undefined) {
-          Column({ space: 4 }) {
-            Text(compLabel(this.detailMatch.competition ?? ''))
+          Row({ space: 8 }) {
+            Column({ space: 4 }) {
+              Text(compLabel(this.detailMatch.competition ?? ''))
+                .fontSize(11)
+                .fontColor(this.p().accent)
+              Text(`${this.detailMatch.date_cst ?? ''} ${this.detailMatch.time_cst ?? ''}`)
+                .fontSize(11)
+                .fontColor(this.p().muted)
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+            Text(t('分享', 'Share'))
               .fontSize(11)
               .fontColor(this.p().accent)
-            Text(`${this.detailMatch.date_cst ?? ''} ${this.detailMatch.time_cst ?? ''}`)
-              .fontSize(11)
-              .fontColor(this.p().muted)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .backgroundColor(this.p().accentSoft)
+              .borderRadius(10)
+              .onClick(() => {
+                this.shareDetail();
+              })
           }
           .width('100%')
-          .alignItems(HorizontalAlign.Start)
 
           Row({ space: 8 }) {
             Column({ space: 6 }) {
@@ -1381,6 +1411,11 @@ export struct FixturesPage {
     })
   }
 
+  @Monitor('s.pendingMatchId')
+  onPendingMatch(): void {
+    this.openPending();
+  }
+
   aboutToAppear(): void {
     this.syncGroupSource();
     this.openPending();
@@ -1621,16 +1656,23 @@ export struct FixturesPage {
       .scrollBar(BarState.Off)
       .width('100%')
 
-      Search({ value: this.query, placeholder: this.s.text('search_club_placeholder', '搜索球队名称或缩写', 'Search club name or abbreviation') })
+      Search({ value: this.searchDraft, placeholder: this.s.text('search_club_placeholder', '搜索球队名称或缩写', 'Search club name or abbreviation') })
         .height(36)
         .textFont({ size: 12 })
         .placeholderFont({ size: 12 })
         .backgroundColor(this.p().chip)
         .onChange((value: string) => {
-          this.query = value;
-          setTimeout(() => {
-            this.scroller.scrollEdge(Edge.Top);
-          }, 260);
+          this.searchDraft = value;
+          if (this.searchTimer !== -1) {
+            clearTimeout(this.searchTimer);
+          }
+          this.searchTimer = setTimeout(() => {
+            this.searchTimer = -1;
+            this.query = this.searchDraft;
+            setTimeout(() => {
+              this.scroller.scrollEdge(Edge.Top);
+            }, 180);
+          }, 180);
         })
 
       if (this.pickedDate.length > 0) {

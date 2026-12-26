@@ -1,5 +1,15 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { icsAlarm, icsDayAfter, icsEscape, icsFold, icsParse, icsPlus, icsStamp } from '../main/ets/service/IcsFormat';
+import {
+  cleanCustomDisplay,
+  customNameFor,
+  listCustomNames,
+  nameKey,
+  playerNameFrom,
+  putCustomName,
+  removeCustomName,
+} from '../main/ets/model/NameCatalog';
+import { CustomNameOverrides, McNamesFile, McZhNamesFile } from '../main/ets/model/Types';
 
 export default function localUnitTest(): void {
   describe('IcsFormatTest', () => {
@@ -34,6 +44,39 @@ export default function localUnitTest(): void {
       const folded = icsFold(long);
       expect(folded.length > long.length).assertTrue();
       expect(folded.includes('\r\n ')).assertTrue();
+    });
+  });
+
+  describe('NameCatalogTest', () => {
+    it('normalizes accents and punctuation', 0, () => {
+      expect(nameKey('Pedro González-López')).assertEqual('pedro gonzalez lopez');
+      expect(nameKey('  O\'Neil.  ')).assertEqual('o neil');
+    });
+
+    it('sanitizes custom display names', 0, () => {
+      expect(cleanCustomDisplay('  a\nb\tc  ')).assertEqual('a b c');
+      expect(cleanCustomDisplay('123456789012345678901234567890')).assertEqual('123456789012345678901234');
+    });
+
+    it('prefers id override then alias override', 0, () => {
+      const empty: CustomNameOverrides = { version: 1, byId: {}, byAlias: {} };
+      const withId = putCustomName(empty, 'p1', 'Pedro González', '佩德罗', 100);
+      expect(customNameFor(withId, 'p1', 'Pedro González')).assertEqual('佩德罗');
+      expect(customNameFor(withId, '', 'pedro gonzalez')).assertEqual('佩德罗');
+      expect(customNameFor(withId, 'p2', 'Other')).assertEqual('');
+      const removed = removeCustomName(withId, 'p1', 'Pedro González');
+      expect(customNameFor(removed, 'p1', 'Pedro González')).assertEqual('');
+      expect(listCustomNames(withId).length).assertEqual(1);
+    });
+
+    it('resolves player names with fallback chain', 0, () => {
+      const overrides: CustomNameOverrides = { version: 1, byId: {}, byAlias: {} };
+      const names: McNamesFile = { players: {}, aliases: {} };
+      const zh: McZhNamesFile = { players: { 'p1': '佩德里' }, aliases: {}, coaches: {}, clubs: {} };
+      expect(playerNameFrom('p1', 'Pedri', overrides, names, zh, true)).assertEqual('佩德里');
+      expect(playerNameFrom('p1', 'Pedri', overrides, names, zh, false)).assertEqual('Pedri');
+      const custom = putCustomName(overrides, 'p1', 'Pedri', '小佩', 1);
+      expect(playerNameFrom('p1', 'Pedri', custom, names, zh, false)).assertEqual('小佩');
     });
   });
 }

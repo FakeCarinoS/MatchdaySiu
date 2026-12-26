@@ -1,21 +1,23 @@
 import { common } from '@kit.AbilityKit';
 import { mediaquery } from '@kit.ArkUI';
-import { AppStore, store, MODULES } from '../model/Store';
+import { AppStore, store } from '../model/Store';
+import { MODULES } from '../model/StoreConfig';
 import { compLabel, moduleLabel, moduleShort, t } from '../common/I18n';
 import { McPalette, isNight, withAlpha, MOTION_FAST, pageSwap, blobSecond, blobThird } from '../common/Theme';
 import { CONTENT_MAX, LAYOUT_COMPACT, isExpanded, isRail, layoutOf, railWidth } from '../common/Responsive';
 import { McMetrics, applyImmersive, watchWindow } from '../common/Window';
-import { FixturesPage } from '../view/FixturesPage';
+import lazy { FixturesPage } from '../view/FixturesPage';
 import { HomePage } from '../view/HomePage';
-import { StandingsPage } from '../view/StandingsPage';
-import { SquadPage } from '../view/SquadPage';
-import { TeamDataPage } from '../view/TeamDataPage';
-import { ClubPage } from '../view/ClubPage';
-import { NewsPage } from '../view/NewsPage';
-import { ProfilePage } from '../view/ProfilePage';
+import lazy { StandingsPage } from '../view/StandingsPage';
+import lazy { SquadPage } from '../view/SquadPage';
+import lazy { TeamDataPage } from '../view/TeamDataPage';
+import lazy { ClubPage } from '../view/ClubPage';
+import lazy { NewsPage } from '../view/NewsPage';
+import lazy { ProfilePage } from '../view/ProfilePage';
 import { refreshLive } from '../service/Live';
 import { syncMatchReminders } from '../service/Reminder';
-import { TeamPicker } from '../view/TeamPicker';
+import { syncLiveView } from '../service/LiveView';
+import lazy { TeamPicker } from '../view/TeamPicker';
 import { FloatingDock } from '../view/FloatingDock';
 import { immersiveMaterial } from '../common/Immersive';
 
@@ -34,6 +36,10 @@ struct Index {
   private listenerDark?: mediaquery.MediaQueryListener;
   private lastDark: boolean = false;
   private ctx?: common.UIAbilityContext;
+
+  onPageHide(): void {
+    this.s.saveSettingsNow();
+  }
 
   aboutToAppear(): void {
     this.startInit();
@@ -131,6 +137,8 @@ struct Index {
         refreshLive();
       }
       syncMatchReminders();
+      syncLiveView(this.s).catch(() => {
+      });
     }).catch((error: Error) => {
       this.s.failed = error.message;
     });
@@ -169,6 +177,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.s.saveSettingsNow();
     if (this.listenerMd !== undefined) {
       this.listenerMd.off('change');
     }

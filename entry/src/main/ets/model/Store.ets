@@ -5,6 +5,14 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { i18n } from '@kit.LocalizationKit';
 
 import { fileIo } from '@kit.CoreFileKit';
+import {
+  applyStoredSettings,
+  McResetTarget,
+  McSettingsTarget,
+  resetAllSettingsFields,
+  resetAppearanceFields,
+  serializeSettings,
+} from './SettingsCodec';
 import { image } from '@kit.ImageKit';
 import { McPalette, glassCard, glassSoft, mixToward, palette, setWallpaperAccent, tintedPalette, wallPalette, withAlpha } from '../common/Theme';
 import {
@@ -39,29 +47,25 @@ import {
   CustomNameOverrides,
   McCustomNameView,
 } from './Types';
+import {
+  canonicalNameFrom,
+  cleanCustomDisplay,
+  clubNameFrom,
+  coachNameFrom,
+  customNameFor,
+  listCustomNames,
+  parseCustomNames,
+  playerNameFrom,
+  playerShortFrom,
+  putCustomName,
+  removeCustomName,
+} from './NameCatalog';
+import { DOCK_MAX, DOCK_MIN, HOME_CARDS, MODULES, REFRESH_MAX_MINUTES, REFRESH_MIN_MINUTES } from './StoreConfig';
 
 const DOMAIN: number = 0xA0000;
 
-export const HOME_CARDS: string[] = ['next', 'last', 'standing', 'scorers', 'squad', 'quick'];
-
-export const MODULES: string[] = [
-  'home',
-  'fixtures',
-  'standings',
-  'squad',
-  'teamdata',
-  'club',
-  'news',
-  'settings',
-];
-
-export const DOCK_MIN: number = 2;
-export const DOCK_MAX: number = 5;
-export const REFRESH_MIN_MINUTES: number = 5;
-export const REFRESH_MAX_MINUTES: number = 60;
-
 @ObservedV2
-export class AppStore {
+export class AppStore implements McResetTarget {
   @Trace ready: boolean = false;
   @Trace failed: string = '';
   @Trace module: string = 'home';
@@ -84,11 +88,13 @@ export class AppStore {
   @Trace notifyMatch: boolean = true;
   @Trace notifyScore: boolean = true;
   @Trace notifyNews: boolean = false;
+  @Trace notifyLiveView: boolean = true;
   @Trace quietStart: number = 23;
   @Trace quietEnd: number = 7;
   @Trace autoTheme: boolean = false;
   lastScroll: number = 0;
   scrollTimer: number = -1;
+  private saveTimer: number = -1;
   @Trace netRefresh: boolean = true;
   @Trace refreshMinutes: number = 10;
   @Trace proxy: string = '';
@@ -134,6 +140,7 @@ export class AppStore {
   private photoLoadedShards: Set<number> = new Set<number>();
   @Trace monthsVersion: number = 0;
   @Trace customNames: CustomNameOverrides = { version: 1, byId: {}, byAlias: {} };
+  @Trace dataVersion: number = 0;
 
   snapshot: McSnapshot = {};
   squads: McSquadsFile = {};
@@ -184,6 +191,39 @@ export class AppStore {
         return;
       }
     }
+    this.ready = true;
+    this.rebuildIndex();
+    const teams = this.snapshot.home_teams ?? [];
+    if (teams.length > 0) {
+      const preferred = this.snapshot.default_home_id ?? teams[0].team_id ?? '83';
+      this.setHome(preferred);
+    }
+    this.loadLiveCache();
+    hilog.info(DOMAIN, 'matchday', 'init: base data ready');
+    this.prefs = await this.prefsWithTimeout(context, 3000);
+    if (this.prefs !== undefined) {
+      try {
+        await this.loadSettings();
+        hilog.info(DOMAIN, 'matchday', 'init: settings loaded');
+      } catch (error) {
+        hilog.warn(DOMAIN, 'matchday', 'init: settings load failed');
+      }
+    } else {
+      hilog.warn(DOMAIN, 'matchday', 'init: preferences unavailable, using defaults');
+    }
+    this.loadDeferredData(context);
+  }
+
+  private nextFrame(): Promise<void> {
+    return new Promise<void>((resolve: () => void) => {
+      setTimeout(() => {
+        resolve();
+      }, 0);
+    });
+  }
+
+  private async loadDeferredData(context: common.UIAbilityContext): Promise<void> {
+    await this.nextFrame();
     try {
       this.squads = JSON.parse(this.readRaw(context, 'data/squads.json')) as McSquadsFile;
     } catch (error) {
@@ -199,6 +239,8 @@ export class AppStore {
     } catch (error) {
       this.transfers = {};
     }
+    this.dataVersion += 1;
+    await this.nextFrame();
     try {
       this.market = JSON.parse(this.readRaw(context, 'data/market_values.json')) as McMarketFile;
     } catch (error) {
@@ -214,6 +256,8 @@ export class AppStore {
     } catch (error) {
       this.zhNames = {};
     }
+    this.dataVersion += 1;
+    await this.nextFrame();
     this.cardIndex = {};
     try {
       const cards = JSON.parse(this.readRaw(context, 'data/cards.json')) as McCardsFile;
@@ -239,27 +283,10 @@ export class AppStore {
     } catch (error) {
       this.newsFile = {};
     }
-    this.ready = true;
-    this.rebuildIndex();
-    const teams = this.snapshot.home_teams ?? [];
-    if (teams.length > 0) {
-      const preferred = this.snapshot.default_home_id ?? teams[0].team_id ?? '83';
-      this.setHome(preferred);
-    }
-    this.loadLiveCache();
     this.loadNews();
-    hilog.info(DOMAIN, 'matchday', 'init: data ready');
-    this.prefs = await this.prefsWithTimeout(context, 3000);
-    if (this.prefs === undefined) {
-      hilog.warn(DOMAIN, 'matchday', 'init: preferences unavailable, using defaults');
-      return;
-    }
-    try {
-      await this.loadSettings();
-      hilog.info(DOMAIN, 'matchday', 'init: settings loaded');
-    } catch (error) {
-      hilog.warn(DOMAIN, 'matchday', 'init: settings load failed');
-    }
+    this.dataVersion += 1;
+    this.writeCardCache();
+    hilog.info(DOMAIN, 'matchday', 'init: deferred data ready');
   }
 
   private prefsWithTimeout(context: common.UIAbilityContext, ms: number): Promise<preferences.Preferences | undefined> {
@@ -750,6 +777,38 @@ export class AppStore {
     this.recomputeHome();
     this.loadNews();
     this.saveSettings();
+    this.writeCardCache();
+  }
+
+  private writeCardCache(): void {
+    if (this.prefs === undefined) {
+      return;
+    }
+    const next = this.nextMatch();
+    const record: Record<string, string> = {
+      'home': 'MatchdaySiu',
+      'away': '',
+      'score': 'VS',
+      'meta': '',
+      'matchId': '',
+    };
+    if (next !== undefined) {
+      const home = next.home;
+      const away = next.away;
+      const en = this.resolvedLang() === 'en';
+      record['home'] = en ? (home?.name_en ?? home?.name ?? '') : (home?.name ?? '');
+      record['away'] = en ? (away?.name_en ?? away?.name ?? '') : (away?.name ?? '');
+      record['score'] = (this.matchIsLive(next) || this.matchIsFinal(next)) ? (next.score_text ?? 'VS') : 'VS';
+      const comp = this.competitionName(next.competition ?? '');
+      record['meta'] = `${comp} · ${next.date_cst ?? ''} ${next.time_cst ?? ''}`.trim();
+      record['matchId'] = next.id ?? next.event_id ?? '';
+    }
+    try {
+      this.prefs.putSync('card_cache', JSON.stringify(record));
+      this.prefs.flush();
+    } catch (error) {
+      hilog.warn(DOMAIN, 'matchday', 'writeCardCache failed');
+    }
   }
 
   recomputeHome(): void {
@@ -922,6 +981,7 @@ export class AppStore {
     this.liveMatches = next;
     this.invalidateMatches();
     this.recomputeHome();
+    this.writeCardCache();
   }
 
   replaceStandings(league: string, rows: McStandingRow[]): void {
@@ -1027,22 +1087,35 @@ export class AppStore {
   }
 
   squad(teamId: string): McSquadTeam | undefined {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return undefined;
+    }
     const teams = this.squads.teams ?? {};
     return teams[teamId];
   }
 
   club(teamId: string): McClubTeam | undefined {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return undefined;
+    }
     const teams = this.clubs.teams ?? {};
     return teams[teamId];
   }
 
   transferTeam(teamId: string): McTransferTeam | undefined {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return undefined;
+    }
     const teams = this.transfers.teams ?? {};
     return teams[teamId];
   }
 
   marketOf(playerId: string): McMarketPlayer | undefined {
-    if (playerId.length === 0) {
+    const stamp = this.dataVersion;
+    if (stamp < 0 || playerId.length === 0) {
       return undefined;
     }
     const players = this.market.players ?? {};
@@ -1055,88 +1128,29 @@ export class AppStore {
   }
 
   cardOf(playerId: string): McCardEntry | undefined {
-    if (playerId.length === 0) {
+    const stamp = this.dataVersion;
+    if (stamp < 0 || playerId.length === 0) {
       return undefined;
     }
     return this.cardIndex[playerId];
   }
 
-  private nameKey(text: string): string {
-    const lowered = text.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    return lowered.split('-').join(' ').split('\'').join(' ').split('.').join(' ').split('’').join(' ')
-      .split(/\s+/).filter((part: string) => part.length > 0).join(' ');
-  }
-
   customNameFor(id: string, fallback: string): string {
-    if (id.length > 0) {
-      const byId = this.customNames.byId[id];
-      if (byId !== undefined && byId.display.length > 0) {
-        return byId.display;
-      }
-    }
-    if (fallback.length > 0) {
-      const byAlias = this.customNames.byAlias[this.nameKey(fallback)];
-      if (byAlias !== undefined && byAlias.display.length > 0) {
-        return byAlias.display;
-      }
-    }
-    return '';
-  }
-
-  private cleanCustomDisplay(value: string): string {
-    return value.replace(/[\r\n\t]/g, ' ').trim().slice(0, 24);
+    return customNameFor(this.customNames, id, fallback);
   }
 
   setCustomPlayerName(id: string, fallback: string, display: string): void {
-    const clean = this.cleanCustomDisplay(display);
+    const clean = cleanCustomDisplay(display);
     if (clean.length === 0) {
       this.clearCustomPlayerName(id, fallback);
       return;
     }
-    const aliasKey = fallback.length > 0 ? this.nameKey(fallback) : '';
-    const entry: CustomNameOverride = {
-      display: clean,
-      updatedAt: Date.now(),
-      source: fallback,
-      aliasKey: aliasKey,
-    };
-    const nextById: Record<string, CustomNameOverride> = {};
-    const oldByIdKeys = Object.keys(this.customNames.byId);
-    for (let i = 0; i < oldByIdKeys.length; i++) {
-      nextById[oldByIdKeys[i]] = this.customNames.byId[oldByIdKeys[i]];
-    }
-    const nextByAlias: Record<string, CustomNameOverride> = {};
-    const oldAliasKeys = Object.keys(this.customNames.byAlias);
-    for (let i = 0; i < oldAliasKeys.length; i++) {
-      nextByAlias[oldAliasKeys[i]] = this.customNames.byAlias[oldAliasKeys[i]];
-    }
-    if (id.length > 0) {
-      nextById[id] = entry;
-    }
-    if (aliasKey.length > 0) {
-      nextByAlias[aliasKey] = entry;
-    }
-    this.customNames = { version: 1, byId: nextById, byAlias: nextByAlias };
+    this.customNames = putCustomName(this.customNames, id, fallback, clean, Date.now());
     this.saveCustomNames();
   }
 
   clearCustomPlayerName(id: string, fallback: string): void {
-    const nextById: Record<string, CustomNameOverride> = {};
-    const oldByIdKeys = Object.keys(this.customNames.byId);
-    for (let i = 0; i < oldByIdKeys.length; i++) {
-      if (oldByIdKeys[i] !== id) {
-        nextById[oldByIdKeys[i]] = this.customNames.byId[oldByIdKeys[i]];
-      }
-    }
-    const aliasKey = fallback.length > 0 ? this.nameKey(fallback) : '';
-    const nextByAlias: Record<string, CustomNameOverride> = {};
-    const oldAliasKeys = Object.keys(this.customNames.byAlias);
-    for (let i = 0; i < oldAliasKeys.length; i++) {
-      if (oldAliasKeys[i] !== aliasKey) {
-        nextByAlias[oldAliasKeys[i]] = this.customNames.byAlias[oldAliasKeys[i]];
-      }
-    }
-    this.customNames = { version: 1, byId: nextById, byAlias: nextByAlias };
+    this.customNames = removeCustomName(this.customNames, id, fallback);
     this.saveCustomNames();
   }
 
@@ -1146,39 +1160,7 @@ export class AppStore {
   }
 
   customNameList(): McCustomNameView[] {
-    const out: McCustomNameView[] = [];
-    const coveredAlias: string[] = [];
-    const idKeys = Object.keys(this.customNames.byId);
-    for (let i = 0; i < idKeys.length; i++) {
-      const entry = this.customNames.byId[idKeys[i]];
-      const aliasKey = entry.aliasKey ?? '';
-      if (aliasKey.length > 0) {
-        coveredAlias.push(aliasKey);
-      }
-      out.push({
-        id: idKeys[i],
-        aliasKey: aliasKey,
-        display: entry.display,
-        source: entry.source ?? '',
-        updatedAt: entry.updatedAt,
-      });
-    }
-    const aliasKeys = Object.keys(this.customNames.byAlias);
-    for (let i = 0; i < aliasKeys.length; i++) {
-      if (coveredAlias.indexOf(aliasKeys[i]) >= 0) {
-        continue;
-      }
-      const entry = this.customNames.byAlias[aliasKeys[i]];
-      out.push({
-        id: '',
-        aliasKey: aliasKeys[i],
-        display: entry.display,
-        source: entry.source ?? aliasKeys[i],
-        updatedAt: entry.updatedAt,
-      });
-    }
-    out.sort((a: McCustomNameView, b: McCustomNameView): number => b.updatedAt - a.updatedAt);
-    return out;
+    return listCustomNames(this.customNames);
   }
 
   private async loadCustomNames(): Promise<void> {
@@ -1191,38 +1173,7 @@ export class AppStore {
       if (text.length === 0) {
         return;
       }
-      const parsed = JSON.parse(text) as CustomNameOverrides;
-      const byId: Record<string, CustomNameOverride> = {};
-      const byAlias: Record<string, CustomNameOverride> = {};
-      const srcById = parsed.byId ?? {};
-      const idKeys = Object.keys(srcById);
-      for (let i = 0; i < idKeys.length; i++) {
-        const entry = srcById[idKeys[i]];
-        const clean = this.cleanCustomDisplay(entry.display ?? '');
-        if (clean.length > 0) {
-          byId[idKeys[i]] = {
-            display: clean,
-            updatedAt: entry.updatedAt ?? 0,
-            source: entry.source ?? '',
-            aliasKey: entry.aliasKey ?? '',
-          };
-        }
-      }
-      const srcByAlias = parsed.byAlias ?? {};
-      const aliasKeys = Object.keys(srcByAlias);
-      for (let i = 0; i < aliasKeys.length; i++) {
-        const entry = srcByAlias[aliasKeys[i]];
-        const clean = this.cleanCustomDisplay(entry.display ?? '');
-        if (clean.length > 0) {
-          byAlias[aliasKeys[i]] = {
-            display: clean,
-            updatedAt: entry.updatedAt ?? 0,
-            source: entry.source ?? '',
-            aliasKey: aliasKeys[i],
-          };
-        }
-      }
-      this.customNames = { version: 1, byId: byId, byAlias: byAlias };
+      this.customNames = parseCustomNames(text);
     } catch (error) {
       this.customNames = { version: 1, byId: {}, byAlias: {} };
     }
@@ -1246,100 +1197,50 @@ export class AppStore {
   }
 
   playerName(id: string, fallback: string): string {
-    const custom = this.customNameFor(id, fallback);
-    if (custom.length > 0) {
-      return custom;
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return fallback;
     }
-    const canonical = this.canonicalName(fallback);
-    const zh = this.zhName(id, canonical);
-    if (zh.length > 0) {
-      return zh;
-    }
-    const entry = (this.names.players ?? {})[id];
-    if (entry !== undefined && (entry.name ?? '').length > 0) {
-      return entry.name ?? canonical;
-    }
-    return canonical;
-  }
-
-  private zhName(id: string, canonical: string): string {
-    if (this.resolvedLang() !== 'zh') {
-      return '';
-    }
-    const byId = (this.zhNames.players ?? {})[id];
-    if (byId !== undefined && byId.length > 0) {
-      return byId;
-    }
-    const byName = (this.zhNames.aliases ?? {})[this.nameKey(canonical)];
-    return byName === undefined ? '' : byName;
+    return playerNameFrom(id, fallback, this.customNames, this.names, this.zhNames, this.resolvedLang() === 'zh');
   }
 
   playerShort(id: string, fallback: string): string {
-    const custom = this.customNameFor(id, fallback);
-    if (custom.length > 0) {
-      const parts = custom.split('·');
-      return parts.length > 1 ? parts[parts.length - 1] : custom;
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return fallback;
     }
-    const full = this.playerName(id, fallback);
-    const zh = this.zhName(id, full);
-    if (zh.length > 0) {
-      const parts = zh.split('·');
-      return parts.length > 1 ? parts[parts.length - 1] : zh;
-    }
-    if (full.length <= 12) {
-      return full;
-    }
-    const words = full.split(' ');
-    if (words.length > 1 && words[words.length - 1].length > 1) {
-      return words[words.length - 1];
-    }
-    return full;
+    return playerShortFrom(id, fallback, this.customNames, this.names, this.zhNames, this.resolvedLang() === 'zh');
   }
 
   coachName(id: string, fallback: string): string {
-    if (this.resolvedLang() !== 'zh' || fallback.length === 0) {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
       return fallback;
     }
-    const byId = (this.zhNames.coaches ?? {})[id];
-    if (byId !== undefined && byId.length > 0) {
-      return byId;
-    }
-    const byName = (this.zhNames.coaches ?? {})[this.nameKey(fallback)];
-    return byName === undefined ? fallback : byName;
+    return coachNameFrom(id, fallback, this.zhNames, this.resolvedLang() === 'zh');
   }
 
   clubName(raw: string): string {
-    if (this.resolvedLang() !== 'zh' || raw.length === 0) {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
       return raw;
     }
-    const key = this.nameKey(raw);
-    const hit = (this.zhNames.clubs ?? {})[key];
-    if (hit !== undefined && hit.length > 0) {
-      return hit;
-    }
-    const alias = (this.zhNames.aliases ?? {})[key];
-    return alias === undefined ? raw : alias;
+    return clubNameFrom(raw, this.zhNames, this.resolvedLang() === 'zh');
   }
 
   canonicalName(text: string): string {
-    if (text.length === 0) {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
       return text;
     }
-    const key = this.nameKey(text);
-    const customAlias = this.customNames.byAlias[key];
-    if (customAlias !== undefined && customAlias.display.length > 0) {
-      return customAlias.display;
-    }
-    const zhHit = (this.zhNames.aliases ?? {})[key];
-    if (zhHit !== undefined && this.resolvedLang() === 'zh') {
-      return zhHit;
-    }
-    const aliases = this.names.aliases ?? {};
-    const hit = aliases[key];
-    return hit === undefined ? text : hit;
+    return canonicalNameFrom(text, this.customNames, this.names, this.zhNames, this.resolvedLang() === 'zh');
   }
 
   teamStats(teamId: string): McTeamStats | undefined {
+    const stamp = this.dataVersion;
+    if (stamp < 0) {
+      return undefined;
+    }
     const teams = this.stats.teams ?? {};
     return teams[teamId];
   }
@@ -1382,142 +1283,45 @@ export class AppStore {
     await this.loadCustomNames();
     const raw = await this.prefs.get('settings', '{}');
     const text = raw as string;
-    if (text.length > 0) {
-      try {
-        const map = JSON.parse(text) as Record<string, string | number | boolean>;
-        const rawLang = this.str(map['lang'], 'system');
-        this.lang = rawLang === 'zh' || rawLang === 'en' ? rawLang : 'system';
-        this.theme = this.str(map['theme'], 'paper');
-        this.customBg = this.str(map['customBg'], '#EEF3E8');
-        if (this.theme === 'wall' && this.bgUri.length > 0) {
-          this.refreshWallAccent(this.bgUri);
-        }
-        this.frosted = this.bool(map['frosted'], true);
-        const glassLevel = this.num(map['glass'], 2);
-        this.glass = Number.isNaN(glassLevel) ? 2 : Math.min(3, Math.max(0, Math.round(glassLevel)));
-        const strength = this.num(map['glassStrength'], 62);
-        this.glassStrength = Number.isNaN(strength) ? 62 : Math.min(100, Math.max(0, Math.round(strength)));
-        const cardAlpha = this.num(map['cardOpacity'], 100);
-        this.cardOpacity = Number.isNaN(cardAlpha) ? 100 : Math.min(100, Math.max(50, Math.round(cardAlpha)));
-        this.effectMode = this.str(map['effectMode'], 'synthetic');
-        const imLevel = this.num(map['imStyle'], 1);
-        this.imStyle = Number.isNaN(imLevel) ? 1 : Math.min(4, Math.max(0, Math.round(imLevel)));
-        this.dockStyle = this.str(map['dockStyle'], 'float');
-        const dockRaw = this.str(map['dockModules'], '');
-        this.dockModules = this.sanitizeDock(dockRaw.length > 0 ? dockRaw.split('|') : []);
-        const cardRaw = this.str(map['homeCards'], '');
-        this.homeCards = cardRaw.length > 0 ? cardRaw.split('|') : [];
-        this.bgVeilStrength = this.num(map['bgVeil'], 62);
-        this.glow = this.bool(map['glow'], false);
-        this.nickname = this.str(map['nickname'], '');
-        this.avatarUri = this.str(map['avatar'], '');
-        this.avatarPreset = this.str(map['avatarPreset'], '');
-        const quickRaw = this.str(map['quickHide'], '');
-        this.quickHidden = quickRaw.length > 0 ? quickRaw.split('|') : [];
-        const followRaw = this.str(map['follow'], '');
-        this.followIds = followRaw.length > 0 ? followRaw.split('|') : [];
-        const favMatchRaw = this.str(map['favMatches'], '');
-        this.favMatches = favMatchRaw.length > 0 ? favMatchRaw.split('|') : [];
-        const favNewsRaw = this.str(map['favNews'], '');
-        this.favNews = favNewsRaw.length > 0 ? favNewsRaw.split('|') : [];
-        this.notifyMatch = this.bool(map['notifyMatch'], true);
-        this.notifyScore = this.bool(map['notifyScore'], true);
-        this.notifyNews = this.bool(map['notifyNews'], false);
-        this.quietStart = this.num(map['quietStart'], 23);
-        this.quietEnd = this.num(map['quietEnd'], 7);
-        this.autoTheme = this.bool(map['autoTheme'], false);
-        this.netRefresh = this.bool(map['netRefresh'], true);
-        const refreshMins = this.num(map['refreshMinutes'], 10);
-        this.refreshMinutes = Number.isNaN(refreshMins)
-          ? 10
-          : Math.min(REFRESH_MAX_MINUTES, Math.max(REFRESH_MIN_MINUTES, Math.round(refreshMins)));
-        this.proxy = this.str(map['proxy'], '');
-        const rawProvider = this.str(map['provider'], 'auto');
-        this.provider = rawProvider === 'espn_mirror' ? 'auto' : rawProvider;
-        this.mirror = this.str(map['mirror'], '');
-        const readRaw = this.str(map['readNews'], '');
-        this.readNews = readRaw.length > 0 ? readRaw.split('|') : [];
-        const scale = this.num(map['fontScale'], 1);
-        this.fontScale = Number.isNaN(scale) ? 1 : Math.min(1.2, Math.max(0.9, Math.round(scale * 10) / 10));
-        this.applyColorMode();
-        this.applyFontScale();
-      } catch (error) {
-        this.readNews = [];
-      }
-    }
-  }
-
-  private str(value: string | number | boolean | undefined, fallback: string): string {
-    if (value === undefined) {
-      return fallback;
-    }
-    return typeof value === 'string' ? value : `${value}`;
-  }
-
-  private num(value: string | number | boolean | undefined, fallback: number): number {
-    if (value === undefined) {
-      return fallback;
-    }
-    return typeof value === 'number' ? value : Number.parseFloat(`${value}`);
-  }
-
-  private bool(value: string | number | boolean | undefined, fallback: boolean): boolean {
-    if (value === undefined) {
-      return fallback;
-    }
-    return typeof value === 'boolean' ? value : `${value}` === 'true';
+    applyStoredSettings(this, text);
   }
 
   saveSettings(): void {
+    this.applyColorMode();
+    if (this.saveTimer !== -1) {
+      clearTimeout(this.saveTimer);
+    }
+    this.saveTimer = setTimeout(() => {
+      this.saveTimer = -1;
+      this.flushSettings();
+    }, 280);
+  }
+
+  saveSettingsNow(): void {
+    if (this.saveTimer !== -1) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = -1;
+    }
+    this.applyColorMode();
+    this.flushSettings();
+  }
+
+  private flushSettings(): void {
     if (this.prefs === undefined) {
       return;
     }
-    const map: Record<string, string | number | boolean> = {
-      'lang': this.lang,
-      'theme': this.theme,
-      'customBg': this.customBg,
-      'frosted': this.frosted,
-      'glass': this.glass,
-      'glassStrength': this.glassStrength,
-      'cardOpacity': this.cardOpacity,
-      'effectMode': this.effectMode,
-      'imStyle': this.imStyle,
-      'dockStyle': this.dockStyle,
-      'dockModules': this.dockModules.join('|'),
-      'homeCards': this.homeCards.join('|'),
-      'bgVeil': `${this.bgVeilStrength}`,
-      'glow': this.glow ? '1' : '0',
-      'nickname': this.nickname,
-      'avatar': this.avatarUri,
-      'avatarPreset': this.avatarPreset,
-      'quickHide': this.quickHidden.join('|'),
-      'follow': this.followIds.join('|'),
-      'favMatches': this.favMatches.join('|'),
-      'favNews': this.favNews.join('|'),
-      'notifyMatch': this.notifyMatch,
-      'notifyScore': this.notifyScore,
-      'notifyNews': this.notifyNews,
-      'quietStart': this.quietStart,
-      'quietEnd': this.quietEnd,
-      'autoTheme': this.autoTheme,
-      'netRefresh': this.netRefresh,
-      'refreshMinutes': this.refreshMinutes,
-      'provider': this.provider,
-      'mirror': this.mirror,
-      'readNews': this.readNews.join('|'),
-      'fontScale': `${this.fontScale}`,
-    };
-    this.applyColorMode();
+    const payload = serializeSettings(this);
     try {
-      this.prefs.putSync('settings', JSON.stringify(map));
+      this.prefs.putSync('settings', payload);
       this.prefs.flush();
     } catch (error) {
-      this.prefs.put('settings', JSON.stringify(map)).then(() => {
+      this.prefs.put('settings', payload).then(() => {
         if (this.prefs !== undefined) {
           this.prefs.flush();
         }
       });
     }
+    this.writeCardCache();
   }
 
   context(): common.UIAbilityContext | undefined {
@@ -1566,55 +1370,24 @@ export class AppStore {
     }
     this.provider = next;
     this.clearCache('live');
-    this.saveSettings();
+    this.saveSettingsNow();
   }
 
   resetAppearance(): void {
-    this.theme = 'paper';
-    this.autoTheme = false;
-    this.customBg = '#EEF3E8';
-    this.frosted = true;
-    this.glass = 2;
-    this.glassStrength = 62;
-    this.cardOpacity = 100;
-    this.effectMode = 'synthetic';
-    this.imStyle = 1;
-    this.bgVeilStrength = 62;
-    this.glow = false;
-    this.dockStyle = 'float';
-    this.dockModules = [];
-    this.dockCollapsed = false;
-    this.homeCards = [];
-    this.quickHidden = [];
-    this.fontScale = 1;
+    resetAppearanceFields(this);
     this.clearCache('background');
     this.applyColorMode();
     this.applyFontScale();
-    this.saveSettings();
+    this.saveSettingsNow();
   }
 
   resetAllSettings(): void {
-    this.resetAppearance();
-    this.lang = 'system';
-    this.netRefresh = true;
-    this.refreshMinutes = 10;
-    this.provider = 'auto';
-    this.mirror = '';
-    this.notifyMatch = true;
-    this.notifyScore = true;
-    this.notifyNews = false;
-    this.quietStart = 23;
-    this.quietEnd = 7;
-    this.readNews = [];
-    this.followIds = [];
-    this.favMatches = [];
-    this.favNews = [];
-    this.nickname = '';
-    this.avatarUri = '';
-    this.avatarPreset = '';
-    this.homeId = this.snapshot.default_home_id ?? '83';
+    resetAllSettingsFields(this, this.snapshot.default_home_id ?? '83');
+    this.clearCache('background');
     this.clearCache('live');
-    this.saveSettings();
+    this.applyColorMode();
+    this.applyFontScale();
+    this.saveSettingsNow();
   }
 
   clearAllData(): void {
@@ -1623,7 +1396,7 @@ export class AppStore {
     this.clearCache('all');
     this.liveNews = [];
     this.loadNews();
-    this.saveSettings();
+    this.saveSettingsNow();
   }
 
   cardOpacityFactor(): number {
@@ -1914,21 +1687,6 @@ export class AppStore {
     }
     this.quickHidden = list;
     this.saveSettings();
-  }
-
-  private sanitizeDock(raw: string[]): string[] {
-    const out: string[] = [];
-    for (let i = 0; i < raw.length; i++) {
-      const key = raw[i];
-      if (key === 'home' || key === 'settings' || MODULES.indexOf(key) < 0 || out.indexOf(key) >= 0) {
-        continue;
-      }
-      out.push(key);
-      if (out.length >= DOCK_MAX - 2) {
-        break;
-      }
-    }
-    return out;
   }
 
   dockList(): string[] {

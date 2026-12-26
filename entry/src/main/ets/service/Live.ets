@@ -3,6 +3,7 @@ import { AppStore, store } from '../model/Store';
 import { McLiveCache, McMatch, McStandingRow } from '../model/Types';
 import { syncMatchReminders } from './Reminder';
 import { pushNotice } from './Notify';
+import { syncLiveView } from './LiveView';
 import { EspnProvider } from './provider/EspnProvider';
 import { MatchProvider, ProviderLeague } from './provider/MatchProvider';
 
@@ -199,4 +200,6 @@ export async function refreshLive(force: boolean = false): Promise<void> {
   if (okLeagues > 0) {
     syncMatchReminders();
   }
+  syncLiveView(s).catch(() => {
+  });
 }

@@ -4,6 +4,25 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Added
+
+- 比赛详情支持系统分享面板（Share Kit）分享当前比赛信息；新增 `matchdaysiu://match/<id>` 深链直达比赛详情，并补齐 `EntryAbility` 冷/热启动处理与首页模块切换。
+- 新增 Form Kit 服务卡片「下一场主队比赛」（`EntryFormAbility` + `form_config.json` + `NextMatchCard.ets`）：展示下一场主队对阵/比分/时间，点击直达赛程并弹出对应比赛详情；主队/语言/实时数据变化时写入 `card_cache` 供卡片刷新。
+- 新增 Live View Kit 本地实况窗（`service/LiveView.ets`）：主队比赛进行中展示赛事比分模板（球队/比分/赛事/时间），支持刷新更新与结束清理，点击跳转比赛详情；设置中心新增「比赛实况窗」开关。未开通实况窗服务权益或开关关闭时自动降级不报错。
+- 补充 `NameCatalog` 归一化、自定义叫法优先级、中文名回退链等本地单测。
+- 长按阵容球员、替补席球员、主队数据榜单/转会行可直接打开「自定义叫法」弹层，缩短改叫法路径。
+- `.ics` 导出改为在 TaskPool 后台线程执行长行折行与拼接；赛程搜索输入增加 180ms 防抖，减少连续输入时的重算与滚动跳动。
+
+### Changed
+
+- 设置页拆分为 `view/settings/*` 六个独立组件（通知、底栏、数据更新、球员叫法、数据与存储、关于），`SettingsPage.ets` 从约 60 KB 降至约 32 KB。
+- `Store.ets` 抽取纯逻辑模块：`SettingsCodec.ets`（设置读写/校验/重置）、`NameCatalog.ets`（中文名与自定义叫法解析）、`StoreConfig.ets`（常量），公共 API 保持不变。
+- 设置持久化改为 280ms 防抖写入，重置/切换数据源/页面隐藏时立即 flush，避免拖动滑块与输入时频繁写盘。
+- 启动优化：把 squads/clubs/transfers/market/中文名/cards/team_stats/hotnews 等约 3.7 MB JSON 从首帧前同步解析改为 `ready` 后分帧异步加载，通过 `dataVersion` 触发视图刷新；非首页页面（赛程/排名/阵容/数据/俱乐部/新闻/我的/设置/主队选择）改为 `import lazy` 懒加载。
+- 新增 `docs/PERF_AUDIT.md` 记录本次体检结论与优化建议。
+
 ## [0.1.2] - 2026-12-26
 
 ### Added
