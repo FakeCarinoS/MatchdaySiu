@@ -9,7 +9,7 @@ import { refreshLive, testLiveSource } from '../service/Live';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { McButton } from '../common/McButton';
-import { McCacheEntry } from '../model/Types';
+import { McCacheEntry, McCustomNameView } from '../model/Types';
 import { pushNotice } from '../service/Notify';
 import { syncMatchReminders } from '../service/Reminder';
 import { moduleIcon } from '../common/Icons';
@@ -155,6 +155,9 @@ export struct SettingsPage {
     }
     if (this.page === 'live') {
       return t('数据更新', 'Data updates');
+    }
+    if (this.page === 'names') {
+      return t('球员叫法', 'Player names');
     }
     if (this.page === 'about') {
       return t('关于', 'About');
@@ -421,6 +424,8 @@ export struct SettingsPage {
 
       this.sectionTitle(t('数据', 'Data'), '')
       Column({ space: 2 }) {
+        this.entryRow('squad', t('球员叫法', 'Player names'),
+          `${this.s.customNameList().length} ${t('项自定义', 'custom')}`, 'names')
         this.entryRow('live', t('数据更新', 'Data updates'), this.providerSummary(), 'live')
         this.entryRow('data', t('数据与存储', 'Data & storage'), this.totalText, 'data')
       }
@@ -1222,6 +1227,105 @@ export struct SettingsPage {
   }
 
   @Builder
+  namesPage() {
+    Column({ space: 10 }) {
+      this.sectionTitle(t('球员叫法', 'Player names'),
+        t('仅保存在本机；在球员详情卡点“改叫法”添加，中英文界面都会使用该叫法',
+          'Saved locally only; add from the Rename button on a player card. Used in both Chinese and English UI.'))
+      if (this.s.customNameList().length === 0) {
+        Column({ space: 6 }) {
+          Text(t('还没有自定义叫法', 'No custom names yet'))
+            .fontSize(13)
+            .fontColor(this.p().inkSoft)
+          Text(t('在阵容或主队数据里点开球员，点击名字旁的“改叫法”即可添加',
+            'Open a player in Squad or Team data and tap Rename next to the name to add one'))
+            .fontSize(10)
+            .fontColor(this.p().muted)
+            .textAlign(TextAlign.Center)
+        }
+        .width('100%')
+        .padding(24)
+        .backgroundColor(this.s.surface())
+        .backgroundEffect(this.s.cardEffect())
+        .backgroundBlurStyle(this.s.cardBlur())
+        .borderRadius(18)
+        .border({ width: 1, color: this.s.edgeColor() })
+      } else {
+        Column({ space: 2 }) {
+          ForEach(this.s.customNameList(), (item: McCustomNameView) => {
+            Row({ space: 8 }) {
+              Column({ space: 2 }) {
+                Text(item.display)
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.p().ink)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                Text(item.source.length > 0 ? item.source : item.aliasKey)
+                  .fontSize(9)
+                  .fontColor(this.p().muted)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+              Text(t('恢复默认', 'Use default'))
+                .fontSize(10)
+                .fontColor(this.p().accent)
+                .padding({ left: 8, right: 8, top: 5, bottom: 5 })
+                .backgroundColor(this.p().accentSoft)
+                .borderRadius(10)
+                .onClick(() => {
+                  this.s.clearCustomPlayerName(item.id, item.source);
+                  this.toast(t('已恢复默认叫法', 'Default name restored'));
+                })
+            }
+            .width('100%')
+            .padding({ top: 8, bottom: 8 })
+          }, (item: McCustomNameView) => `${item.id}|${item.aliasKey}|${item.updatedAt}`)
+        }
+        .width('100%')
+        .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+        .backgroundColor(this.s.surface())
+        .backgroundEffect(this.s.cardEffect())
+        .backgroundBlurStyle(this.s.cardBlur())
+        .borderRadius(18)
+        .border({ width: 1, color: this.s.edgeColor() })
+
+        Row({ space: 8 }) {
+          McButton({
+            label: t('恢复全部默认叫法', 'Restore all default names'),
+            kind: 'danger',
+            onTap: () => {
+              this.getUIContext().showAlertDialog({
+                title: t('恢复全部默认叫法', 'Restore all default names'),
+                message: t('将清除所有自定义球员叫法，操作不可撤销。',
+                  'All custom player display names will be removed. This cannot be undone.'),
+                buttons: [
+                  {
+                    value: t('取消', 'Cancel'),
+                    action: () => {
+                    },
+                  },
+                  {
+                    value: t('确认', 'Confirm'),
+                    action: () => {
+                      this.s.clearAllCustomNames();
+                      this.toast(t('已恢复全部默认叫法', 'All default names restored'));
+                    },
+                  },
+                ],
+              });
+            },
+          })
+        }
+        .width('100%')
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
   dataPage() {
     Column({ space: 10 }) {
       this.sectionTitle(t('存储与缓存', 'Storage'), `${t('当前占用', 'In use')} ${this.totalText}`)
@@ -1651,6 +1755,8 @@ export struct SettingsPage {
       this.livePage()
     } else if (this.page === 'data') {
       this.dataPage()
+    } else if (this.page === 'names') {
+      this.namesPage()
     } else if (this.page === 'about') {
       this.aboutPage()
     } else {

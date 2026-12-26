@@ -375,6 +375,27 @@ export interface McZhNamesFile {
   clubs?: Record<string, string>;
 }
 
+export interface CustomNameOverride {
+  display: string;
+  updatedAt: number;
+  source?: string;
+  aliasKey?: string;
+}
+
+export interface CustomNameOverrides {
+  version: number;
+  byId: Record<string, CustomNameOverride>;
+  byAlias: Record<string, CustomNameOverride>;
+}
+
+export interface McCustomNameView {
+  id: string;
+  aliasKey: string;
+  display: string;
+  source: string;
+  updatedAt: number;
+}
+
 export interface MacTeamRow {
   id: string;
   name: string;

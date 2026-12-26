@@ -8,6 +8,82 @@ export struct PlayerCard {
   @Param player: McPlayer = {};
   @Param season: McPlayer = {};
   @Local s: AppStore = store();
+  @Local nameOpen: boolean = false;
+  @Local nameDraft: string = '';
+
+  private openNameEditor(): void {
+    this.nameDraft = this.s.playerName(this.player.id ?? '', this.player.name ?? '');
+    this.nameOpen = true;
+  }
+
+  private saveName(): void {
+    this.s.setCustomPlayerName(this.player.id ?? '', this.player.name ?? '', this.nameDraft);
+    this.nameOpen = false;
+    this.getUIContext().getPromptAction().showToast({ message: t('已保存叫法', 'Display name saved') });
+  }
+
+  private resetName(): void {
+    this.s.clearCustomPlayerName(this.player.id ?? '', this.player.name ?? '');
+    this.nameDraft = this.s.playerName(this.player.id ?? '', this.player.name ?? '');
+    this.nameOpen = false;
+    this.getUIContext().getPromptAction().showToast({ message: t('已恢复默认叫法', 'Default name restored') });
+  }
+
+  @Builder
+  nameSheet() {
+    Column({ space: 10 }) {
+      Text(t('自定义叫法', 'Custom display name'))
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.p().ink)
+      Text(`${t('原英文名', 'English name')} · ${this.player.name ?? ''}`)
+        .fontSize(10)
+        .fontColor(this.p().muted)
+      TextInput({ text: this.nameDraft, placeholder: t('输入显示名称', 'Enter display name') })
+        .height(42)
+        .fontSize(14)
+        .maxLength(24)
+        .backgroundColor(this.p().cardSoft)
+        .onChange((value: string) => {
+          this.nameDraft = value;
+        })
+      Text(t('仅保存在本机，中英文界面都会使用该叫法；留空保存会恢复默认名称。',
+        'Saved locally and used in both Chinese and English UI; save empty to restore the default name.'))
+        .fontSize(9)
+        .fontColor(this.p().muted)
+      Row({ space: 8 }) {
+        if (this.s.customNameFor(this.player.id ?? '', this.player.name ?? '').length > 0) {
+          Text(t('恢复默认', 'Use default'))
+            .fontSize(12)
+            .fontColor(this.p().muted)
+            .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+            .onClick(() => {
+              this.resetName();
+            })
+        }
+        Blank()
+        Text(t('取消', 'Cancel'))
+          .fontSize(12)
+          .fontColor(this.p().muted)
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+          .onClick(() => {
+            this.nameOpen = false;
+          })
+        Text(t('保存', 'Save'))
+          .fontSize(12)
+          .fontColor(Color.White)
+          .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+          .backgroundColor(this.p().accent)
+          .borderRadius(12)
+          .onClick(() => {
+            this.saveName();
+          })
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding({ left: 18, right: 18, top: 8, bottom: 18 })
+  }
 
   private p(): McPalette {
     return this.s.themePalette();
@@ -134,12 +210,25 @@ export struct PlayerCard {
             .fontColor(this.p().muted)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(this.s.playerName(this.player.id ?? '', this.player.name ?? ''))
-            .fontSize(15)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.p().ink)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Row({ space: 4 }) {
+            Text(this.s.playerName(this.player.id ?? '', this.player.name ?? ''))
+              .fontSize(15)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.p().ink)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1)
+            Text(t('改叫法', 'Rename'))
+              .fontSize(8)
+              .fontColor(this.p().accent)
+              .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+              .backgroundColor(this.p().accentSoft)
+              .borderRadius(6)
+              .onClick(() => {
+                this.openNameEditor();
+              })
+          }
+          .width('100%')
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1)
@@ -256,5 +345,11 @@ export struct PlayerCard {
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
     .shadow({ radius: 18, color: withAlpha('#000000', 0.26), offsetY: 6 })
+    .bindSheet($$this.nameOpen, this.nameSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: this.s.surface(),
+    })
   }
 }

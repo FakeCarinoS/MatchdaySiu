@@ -35,6 +35,9 @@ import {
   McTimelineFile,
   McTransfersFile,
   McTransferTeam,
+  CustomNameOverride,
+  CustomNameOverrides,
+  McCustomNameView,
 } from './Types';
 
 const DOMAIN: number = 0xA0000;
@@ -130,6 +133,7 @@ export class AppStore {
   @Trace photos: Record<string, string> = {};
   private photoLoadedShards: Set<number> = new Set<number>();
   @Trace monthsVersion: number = 0;
+  @Trace customNames: CustomNameOverrides = { version: 1, byId: {}, byAlias: {} };
 
   snapshot: McSnapshot = {};
   squads: McSquadsFile = {};
@@ -1063,7 +1067,189 @@ export class AppStore {
       .split(/\s+/).filter((part: string) => part.length > 0).join(' ');
   }
 
+  customNameFor(id: string, fallback: string): string {
+    if (id.length > 0) {
+      const byId = this.customNames.byId[id];
+      if (byId !== undefined && byId.display.length > 0) {
+        return byId.display;
+      }
+    }
+    if (fallback.length > 0) {
+      const byAlias = this.customNames.byAlias[this.nameKey(fallback)];
+      if (byAlias !== undefined && byAlias.display.length > 0) {
+        return byAlias.display;
+      }
+    }
+    return '';
+  }
+
+  private cleanCustomDisplay(value: string): string {
+    return value.replace(/[\r\n\t]/g, ' ').trim().slice(0, 24);
+  }
+
+  setCustomPlayerName(id: string, fallback: string, display: string): void {
+    const clean = this.cleanCustomDisplay(display);
+    if (clean.length === 0) {
+      this.clearCustomPlayerName(id, fallback);
+      return;
+    }
+    const aliasKey = fallback.length > 0 ? this.nameKey(fallback) : '';
+    const entry: CustomNameOverride = {
+      display: clean,
+      updatedAt: Date.now(),
+      source: fallback,
+      aliasKey: aliasKey,
+    };
+    const nextById: Record<string, CustomNameOverride> = {};
+    const oldByIdKeys = Object.keys(this.customNames.byId);
+    for (let i = 0; i < oldByIdKeys.length; i++) {
+      nextById[oldByIdKeys[i]] = this.customNames.byId[oldByIdKeys[i]];
+    }
+    const nextByAlias: Record<string, CustomNameOverride> = {};
+    const oldAliasKeys = Object.keys(this.customNames.byAlias);
+    for (let i = 0; i < oldAliasKeys.length; i++) {
+      nextByAlias[oldAliasKeys[i]] = this.customNames.byAlias[oldAliasKeys[i]];
+    }
+    if (id.length > 0) {
+      nextById[id] = entry;
+    }
+    if (aliasKey.length > 0) {
+      nextByAlias[aliasKey] = entry;
+    }
+    this.customNames = { version: 1, byId: nextById, byAlias: nextByAlias };
+    this.saveCustomNames();
+  }
+
+  clearCustomPlayerName(id: string, fallback: string): void {
+    const nextById: Record<string, CustomNameOverride> = {};
+    const oldByIdKeys = Object.keys(this.customNames.byId);
+    for (let i = 0; i < oldByIdKeys.length; i++) {
+      if (oldByIdKeys[i] !== id) {
+        nextById[oldByIdKeys[i]] = this.customNames.byId[oldByIdKeys[i]];
+      }
+    }
+    const aliasKey = fallback.length > 0 ? this.nameKey(fallback) : '';
+    const nextByAlias: Record<string, CustomNameOverride> = {};
+    const oldAliasKeys = Object.keys(this.customNames.byAlias);
+    for (let i = 0; i < oldAliasKeys.length; i++) {
+      if (oldAliasKeys[i] !== aliasKey) {
+        nextByAlias[oldAliasKeys[i]] = this.customNames.byAlias[oldAliasKeys[i]];
+      }
+    }
+    this.customNames = { version: 1, byId: nextById, byAlias: nextByAlias };
+    this.saveCustomNames();
+  }
+
+  clearAllCustomNames(): void {
+    this.customNames = { version: 1, byId: {}, byAlias: {} };
+    this.saveCustomNames();
+  }
+
+  customNameList(): McCustomNameView[] {
+    const out: McCustomNameView[] = [];
+    const coveredAlias: string[] = [];
+    const idKeys = Object.keys(this.customNames.byId);
+    for (let i = 0; i < idKeys.length; i++) {
+      const entry = this.customNames.byId[idKeys[i]];
+      const aliasKey = entry.aliasKey ?? '';
+      if (aliasKey.length > 0) {
+        coveredAlias.push(aliasKey);
+      }
+      out.push({
+        id: idKeys[i],
+        aliasKey: aliasKey,
+        display: entry.display,
+        source: entry.source ?? '',
+        updatedAt: entry.updatedAt,
+      });
+    }
+    const aliasKeys = Object.keys(this.customNames.byAlias);
+    for (let i = 0; i < aliasKeys.length; i++) {
+      if (coveredAlias.indexOf(aliasKeys[i]) >= 0) {
+        continue;
+      }
+      const entry = this.customNames.byAlias[aliasKeys[i]];
+      out.push({
+        id: '',
+        aliasKey: aliasKeys[i],
+        display: entry.display,
+        source: entry.source ?? aliasKeys[i],
+        updatedAt: entry.updatedAt,
+      });
+    }
+    out.sort((a: McCustomNameView, b: McCustomNameView): number => b.updatedAt - a.updatedAt);
+    return out;
+  }
+
+  private async loadCustomNames(): Promise<void> {
+    if (this.prefs === undefined) {
+      return;
+    }
+    try {
+      const raw = await this.prefs.get('customNameOverrides', '');
+      const text = raw as string;
+      if (text.length === 0) {
+        return;
+      }
+      const parsed = JSON.parse(text) as CustomNameOverrides;
+      const byId: Record<string, CustomNameOverride> = {};
+      const byAlias: Record<string, CustomNameOverride> = {};
+      const srcById = parsed.byId ?? {};
+      const idKeys = Object.keys(srcById);
+      for (let i = 0; i < idKeys.length; i++) {
+        const entry = srcById[idKeys[i]];
+        const clean = this.cleanCustomDisplay(entry.display ?? '');
+        if (clean.length > 0) {
+          byId[idKeys[i]] = {
+            display: clean,
+            updatedAt: entry.updatedAt ?? 0,
+            source: entry.source ?? '',
+            aliasKey: entry.aliasKey ?? '',
+          };
+        }
+      }
+      const srcByAlias = parsed.byAlias ?? {};
+      const aliasKeys = Object.keys(srcByAlias);
+      for (let i = 0; i < aliasKeys.length; i++) {
+        const entry = srcByAlias[aliasKeys[i]];
+        const clean = this.cleanCustomDisplay(entry.display ?? '');
+        if (clean.length > 0) {
+          byAlias[aliasKeys[i]] = {
+            display: clean,
+            updatedAt: entry.updatedAt ?? 0,
+            source: entry.source ?? '',
+            aliasKey: aliasKeys[i],
+          };
+        }
+      }
+      this.customNames = { version: 1, byId: byId, byAlias: byAlias };
+    } catch (error) {
+      this.customNames = { version: 1, byId: {}, byAlias: {} };
+    }
+  }
+
+  private saveCustomNames(): void {
+    if (this.prefs === undefined) {
+      return;
+    }
+    const raw = JSON.stringify(this.customNames);
+    try {
+      this.prefs.putSync('customNameOverrides', raw);
+      this.prefs.flush();
+    } catch (error) {
+      this.prefs.put('customNameOverrides', raw).then(() => {
+        if (this.prefs !== undefined) {
+          this.prefs.flush();
+        }
+      });
+    }
+  }
+
   playerName(id: string, fallback: string): string {
+    const custom = this.customNameFor(id, fallback);
+    if (custom.length > 0) {
+      return custom;
+    }
     const canonical = this.canonicalName(fallback);
     const zh = this.zhName(id, canonical);
     if (zh.length > 0) {
@@ -1089,6 +1275,11 @@ export class AppStore {
   }
 
   playerShort(id: string, fallback: string): string {
+    const custom = this.customNameFor(id, fallback);
+    if (custom.length > 0) {
+      const parts = custom.split('·');
+      return parts.length > 1 ? parts[parts.length - 1] : custom;
+    }
     const full = this.playerName(id, fallback);
     const zh = this.zhName(id, full);
     if (zh.length > 0) {
@@ -1135,6 +1326,10 @@ export class AppStore {
       return text;
     }
     const key = this.nameKey(text);
+    const customAlias = this.customNames.byAlias[key];
+    if (customAlias !== undefined && customAlias.display.length > 0) {
+      return customAlias.display;
+    }
     const zhHit = (this.zhNames.aliases ?? {})[key];
     if (zhHit !== undefined && this.resolvedLang() === 'zh') {
       return zhHit;
@@ -1184,6 +1379,7 @@ export class AppStore {
     if (this.prefs === undefined) {
       return;
     }
+    await this.loadCustomNames();
     const raw = await this.prefs.get('settings', '{}');
     const text = raw as string;
     if (text.length > 0) {
@@ -1423,6 +1619,7 @@ export class AppStore {
 
   clearAllData(): void {
     this.resetAllSettings();
+    this.clearAllCustomNames();
     this.clearCache('all');
     this.liveNews = [];
     this.loadNews();
