@@ -1,7 +1,6 @@
 import { AppStore, store } from '../model/Store';
 import { moduleLabel, moduleShort } from '../common/I18n';
 import { McPalette, withAlpha, motionCurve } from '../common/Theme';
-import { immersiveMaterial } from '../common/Immersive';
 import { moduleIcon } from '../common/Icons';
 
 @ComponentV2
@@ -28,10 +27,6 @@ export struct FloatingDock {
     return this.slotWidth() * this.items().length + 16;
   }
 
-  private activeIndex(): number {
-    return this.items().indexOf(this.s.module);
-  }
-
   @Builder
   dockItem(key: string) {
     Column({ space: this.s.dockCollapsed ? 0 : 2 }) {
@@ -47,10 +42,10 @@ export struct FloatingDock {
         .textAlign(TextAlign.Center)
         .maxLines(1)
     }
+    .layoutWeight(1)
+    .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .width('100%')
-    .height('100%')
     .borderRadius(18)
     .backgroundColor(this.s.module === key ? withAlpha(this.p().accent, 0.6) : Color.Transparent)
     .animation({ duration: 280, curve: motionCurve() })
@@ -66,39 +61,22 @@ export struct FloatingDock {
 
   build() {
     Row() {
-      Tabs({ barPosition: BarPosition.End, index: this.activeIndex() }) {
+      Row() {
         ForEach(this.items(), (key: string) => {
-          TabContent() {
-          }.tabBar(this.dockItem(key))
+          this.dockItem(key)
         }, (key: string) => key)
       }
-      .barMode(BarMode.Fixed)
-      .barOverlap(true)
-      .barHeight(this.capsuleHeight())
-      .barBackgroundColor(Color.Transparent)
-      .barFloatingStyle({
-        barWidth: {
-          smallBarWidth: this.dockWidth(),
-          mediumBarWidth: this.dockWidth(),
-          largeBarWidth: this.dockWidth(),
-        },
-        barSideMargin: 8,
-        barBottomMargin: 4,
-        maskColor: Color.Transparent,
-        systemMaterial: immersiveMaterial(this.s.imStyle, true, true),
-      })
-      .width(this.dockWidth() + 16)
-      .height(this.capsuleHeight() + 20)
-      .onChange((index: number) => {
-        const list = this.items();
-        if (index < 0 || index >= list.length) {
-          return;
-        }
-        if (list[index] !== this.s.module) {
-          this.s.module = list[index];
-        }
-      })
-      .animation({ duration: 320, curve: motionCurve() })
+      .width(this.dockWidth())
+      .height(this.capsuleHeight())
+      .padding({ left: 4, right: 4, top: 2, bottom: 2 })
+      .justifyContent(FlexAlign.SpaceEvenly)
+      .alignItems(VerticalAlign.Center)
+      .backgroundColor(withAlpha(this.p().card, this.s.frosted ? 0.78 : 0.96))
+      .backgroundBlurStyle(this.s.cardBlur())
+      .borderRadius(this.capsuleHeight() / 2)
+      .border({ width: 1, color: this.s.edgeColor() })
+      .shadow({ radius: 18, color: withAlpha('#04170F', 0.16), offsetX: 0, offsetY: 6 })
+      .animation({ duration: 280, curve: motionCurve() })
     }
     .width('100%')
     .height(this.capsuleHeight() + 20)
