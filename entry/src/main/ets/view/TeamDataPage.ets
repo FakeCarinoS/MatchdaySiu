@@ -1,10 +1,11 @@
-import { McLeader, McTeamStanding, McTransfer } from '../model/Types';
+import { McLeader, McPlayer, McTeamStanding, McTransfer } from '../model/Types';
 import { AppStore, store } from '../model/Store';
 import { compLabel, money, posLabel, t, teamName, transferTypeLabel } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
+import { PlayerCard } from './PlayerCard';
 
 @ComponentV2
 export struct TeamDataPage {
@@ -12,6 +13,42 @@ export struct TeamDataPage {
   @Local category: string = 'goals';
   @Local showAllIn: boolean = false;
   @Local showAllOut: boolean = false;
+  @Local cardOpen: boolean = false;
+  @Local picked: McPlayer = {};
+
+  private openLeader(item: McLeader): void {
+    this.picked = {
+      id: item.id ?? '',
+      name: item.name ?? '',
+      jersey: item.jersey ?? '',
+      position_name: item.position_name ?? '',
+      photo_id: item.photo_id ?? '',
+    };
+    this.cardOpen = true;
+  }
+
+  private openTransfer(item: McTransfer): void {
+    this.picked = {
+      id: item.player_id ?? item.player ?? '',
+      name: item.player ?? '',
+      position_name: item.position ?? '',
+      age: item.age,
+    };
+    this.cardOpen = true;
+  }
+
+  @Builder
+  playerSheet() {
+    Column() {
+      PlayerCard({
+        player: this.picked,
+        season: this.picked,
+      })
+    }
+    .width('100%')
+    .padding({ top: 16, bottom: 20 })
+    .alignItems(HorizontalAlign.Center)
+  }
 
   private p(): McPalette {
     return this.s.themePalette();
@@ -191,13 +228,16 @@ export struct TeamDataPage {
     }
     .width('100%')
     .padding({ top: 8, bottom: 8 })
+    .onClick(() => {
+      this.openLeader(item);
+    })
   }
 
   @Builder
   transferRow(item: McTransfer, incoming: boolean) {
     Row({ space: 8 }) {
       Column({ space: 2 }) {
-        Text(this.s.playerName(item.player ?? '', item.player ?? ''))
+        Text(this.s.playerName(item.player_id ?? item.player ?? '', item.player ?? ''))
           .fontSize(12)
           .fontColor(this.p().ink)
           .maxLines(1)
@@ -225,6 +265,9 @@ export struct TeamDataPage {
     }
     .width('100%')
     .padding({ top: 7, bottom: 7 })
+    .onClick(() => {
+      this.openTransfer(item);
+    })
   }
 
   build() {
@@ -403,5 +446,11 @@ export struct TeamDataPage {
     .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
     .width('100%')
     .height('100%')
+    .bindSheet($$this.cardOpen, this.playerSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      dragBar: true,
+      showClose: false,
+      backgroundColor: Color.Transparent,
+    })
   }
 }

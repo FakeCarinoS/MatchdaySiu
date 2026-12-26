@@ -236,6 +236,8 @@ export interface McClubFile {
 export interface McTransfer {
   direction?: string;
   player?: string;
+  player_id?: string;
+  image?: string;
   position?: string;
   age?: number;
   market_value?: number;

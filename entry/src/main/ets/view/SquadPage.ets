@@ -474,7 +474,9 @@ export struct SquadPage {
           }
         })
         .zIndex(10)
-        .hitTestBehavior(HitTestMode.Transparent)
+        .hitTestBehavior(HitTestMode.Default)
+        .onClick(() => {
+        })
         .transition(TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.FastOutSlowIn }))
       }
     }
@@ -588,6 +590,9 @@ export struct SquadPage {
             }
           })
           .zIndex(10)
+          .hitTestBehavior(HitTestMode.Default)
+          .onClick(() => {
+          })
           .transition(TransitionEffect.OPACITY.animation({ duration: 120, curve: Curve.FastOutSlowIn }))
         }
       }
