@@ -362,7 +362,7 @@ export struct NewsPage {
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
+    .padding({ left: 16, right: 16, top: 10 + this.s.contentTop })
     }
   }
 }
