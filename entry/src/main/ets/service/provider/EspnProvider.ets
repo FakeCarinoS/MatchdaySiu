@@ -377,7 +377,9 @@ export class EspnProvider implements MatchProvider {
         news: `${clean}/apis/site/v2/sports/soccer`,
       }
       : undefined;
-    if (provider === 'espn_mirror' && mirrorBase !== undefined) {
+    if (provider === 'espn') {
+      this.bases = [defaultBase];
+    } else if ((provider === 'mirror' || provider === 'espn_mirror') && mirrorBase !== undefined) {
       this.bases = [mirrorBase, defaultBase];
     } else if (mirrorBase !== undefined) {
       this.bases = [defaultBase, mirrorBase];

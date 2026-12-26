@@ -2,6 +2,7 @@
 import { AppStore, store } from '../model/Store';
 import { McLiveCache, McMatch, McStandingRow } from '../model/Types';
 import { syncMatchReminders } from './Reminder';
+import { pushNotice } from './Notify';
 import { EspnProvider } from './provider/EspnProvider';
 import { MatchProvider, ProviderLeague } from './provider/MatchProvider';
 
@@ -37,10 +38,20 @@ async function fetchLeague(provider: MatchProvider, s: AppStore, league: Provide
 }
 
 function createProvider(s: AppStore): MatchProvider {
-  if (s.provider === 'espn' || s.provider === 'espn_mirror') {
-    return new EspnProvider(s.provider, s.mirror);
+  return new EspnProvider(s.provider, s.mirror);
+}
+
+export async function testLiveSource(): Promise<string> {
+  const s: AppStore = store();
+  const provider = createProvider(s);
+  try {
+    const result = await provider.fetchStandings(LEAGUES[0], 0);
+    provider.abort();
+    return result.rows.length > 0 ? 'ok' : 'fail';
+  } catch (error) {
+    provider.abort();
+    return 'fail';
   }
-  return new EspnProvider('espn', s.mirror);
 }
 
 export async function refreshLive(force: boolean = false): Promise<void> {
@@ -55,6 +66,15 @@ export async function refreshLive(force: boolean = false): Promise<void> {
   s.refreshing = true;
   s.liveNote = '';
   let okLeagues = 0;
+  const prevLive: Record<string, McMatch> = {};
+  const oldKeys = Object.keys(s.liveMatches);
+  for (let i = 0; i < oldKeys.length; i++) {
+    prevLive[oldKeys[i]] = s.liveMatches[oldKeys[i]];
+  }
+  const prevNewsIds: string[] = [];
+  for (let i = 0; i < s.newsItems.length; i++) {
+    prevNewsIds.push(`${s.newsItems[i].id ?? 0}`);
+  }
 
   const homeKey = s.leagueOfHome();
   const priority: ProviderLeague[] = LEAGUES.filter((item: ProviderLeague): boolean => item.key === homeKey);
@@ -85,7 +105,14 @@ export async function refreshLive(force: boolean = false): Promise<void> {
     provider.abort();
     return;
   }
+  const freshNews: string[] = [];
   if (news.length > 0) {
+    for (let i = 0; i < news.length; i++) {
+      const id = `${news[i].id ?? 0}`;
+      if (prevNewsIds.length > 0 && prevNewsIds.indexOf(id) < 0) {
+        freshNews.push(news[i].headline ?? '');
+      }
+    }
     s.liveNews = news;
     s.newsItems = news;
   }
@@ -128,6 +155,31 @@ export async function refreshLive(force: boolean = false): Promise<void> {
 
   const ctx = s.context();
   if (ctx !== undefined && okLeagues > 0) {
+    if (s.notifyScore) {
+      const changes: string[] = [];
+      const liveKeys = Object.keys(s.liveMatches);
+      for (let i = 0; i < liveKeys.length; i++) {
+        const nowMatch = s.liveMatches[liveKeys[i]];
+        const oldMatch = prevLive[liveKeys[i]];
+        if (oldMatch === undefined) {
+          continue;
+        }
+        const isHome = nowMatch.home?.id === s.homeId || nowMatch.away?.id === s.homeId;
+        const changed = (oldMatch.score_text ?? '') !== (nowMatch.score_text ?? '') ||
+          (oldMatch.match_status ?? '') !== (nowMatch.match_status ?? '');
+        if (isHome && changed) {
+          changes.push(`${nowMatch.home?.name ?? ''} ${nowMatch.score_text ?? ''} ${nowMatch.away?.name ?? ''}`);
+        }
+      }
+      if (changes.length > 0) {
+        const title = s.lang === 'en' ? 'Home team score update' : '主队比分更新';
+        await pushNotice(ctx, title, changes.slice(0, 3).join(' · '));
+      }
+    }
+    if (s.notifyNews && freshNews.length > 0) {
+      const title = s.lang === 'en' ? 'New team news' : '主队有新动态';
+      await pushNotice(ctx, title, freshNews.slice(0, 2).join(' · '));
+    }
     const cache: McLiveCache = {
       at: stamp,
       at_ms: stampMs,

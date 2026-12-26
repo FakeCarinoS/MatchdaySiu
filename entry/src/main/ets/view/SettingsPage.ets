@@ -5,7 +5,7 @@ import { AppStore, MODULES, store } from '../model/Store';
 import { compLabel, moduleLabel, moduleShort, t } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
 import { IMMERSIVE_STYLE_NAMES, immersiveComputeLevel, immersiveMaterial, immersiveStyleLabel, immersiveSupported } from '../common/Immersive';
-import { refreshLive } from '../service/Live';
+import { refreshLive, testLiveSource } from '../service/Live';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { McButton } from '../common/McButton';
@@ -40,6 +40,7 @@ export struct SettingsPage {
   @Local s: AppStore = store();
   @Local cacheTick: number = 0;
   @Local totalText: string = '';
+  @Local testState: string = '';
 
   private p(): McPalette {
     return this.s.themePalette();
@@ -219,21 +220,68 @@ export struct SettingsPage {
     }
   }
 
-  reset(): void {
-    this.s.lang = 'zh';
-    this.s.theme = 'paper';
-    this.s.frosted = true;
-    this.s.glass = 2;
-    this.s.imStyle = 1;
-    this.s.netRefresh = true;
-    this.s.refreshMinutes = 10;
-    this.s.proxy = '';
-    this.s.provider = 'espn';
-    this.s.mirror = '';
-    this.s.readNews = [];
-    this.s.fontScale = 1;
-    this.s.applyFontScale();
-    this.s.saveSettings();
+  private providerSummary(): string {
+    const mode = this.s.provider === 'espn'
+      ? t('仅 ESPN', 'ESPN only')
+      : (this.s.provider === 'mirror' ? t('镜像优先', 'Mirror first') : t('自动降级', 'Auto fallback'));
+    if (!this.s.netRefresh) {
+      return `${t('已关闭', 'Off')} · ${mode}`;
+    }
+    return `${mode} · ${this.s.refreshMinutes}${t(' 分钟', ' min')}`;
+  }
+
+  private notifySummary(): string {
+    let on = 0;
+    if (this.s.notifyMatch) {
+      on += 1;
+    }
+    if (this.s.notifyScore) {
+      on += 1;
+    }
+    if (this.s.notifyNews) {
+      on += 1;
+    }
+    return `${on}/3 ${t('开启', 'on')}`;
+  }
+
+  private confirmReset(scope: string): void {
+    const title = scope === 'appearance'
+      ? t('恢复默认外观', 'Reset appearance')
+      : (scope === 'settings' ? t('重置所有设置', 'Reset all settings') : t('清除全部数据', 'Clear all data'));
+    const message = scope === 'appearance'
+      ? t('将重置主题、字体、玻璃材质、壁纸与底栏/首页布局，不会改动主队、收藏、已读与缓存。',
+        'Resets theme, font size, glass, wallpaper and dock/home layout. Club, saves, read state and cache are kept.')
+      : (scope === 'settings'
+        ? t('将重置外观及语言、通知、联网配置、主队、昵称头像、关注与收藏，不会删除缓存。',
+          'Resets appearance plus language, notifications, live config, home team, profile, following and saves. Cache is kept.')
+        : t('将重置所有设置并删除缓存、已读记录与自定义壁纸，操作不可撤销。',
+          'Resets all settings and deletes cache, read state and custom wallpaper. This cannot be undone.'));
+    this.getUIContext().showAlertDialog({
+      title: title,
+      message: message,
+      buttons: [
+        {
+          value: t('取消', 'Cancel'),
+          action: () => {
+          },
+        },
+        {
+          value: t('确认', 'Confirm'),
+          action: () => {
+            if (scope === 'appearance') {
+              this.s.resetAppearance();
+            } else if (scope === 'settings') {
+              this.s.resetAllSettings();
+            } else {
+              this.s.clearAllData();
+            }
+            this.cacheTick += 1;
+            this.refreshCacheText();
+            this.toast(t('已重置', 'Reset done'));
+          },
+        },
+      ],
+    });
   }
 
   @Builder
@@ -343,10 +391,11 @@ export struct SettingsPage {
   @Builder
   rootPage() {
     Column({ space: 10 }) {
+      this.sectionTitle(t('外观', 'Appearance'), '')
       Column({ space: 2 }) {
-        this.entryRow('look', t('外观 · 主题', 'Look & theme'), t('配色、语言', 'Palette, language'), 'theme')
+        this.entryRow('look', t('主题与语言', 'Theme & language'), t('配色、语言、字体', 'Palette, language, text'), 'theme')
         this.entryRow('wallpaper', t('壁纸与主队', 'Wallpaper & club'), this.s.bgUri.length > 0 ? t('已设壁纸', 'Custom photo') : t('默认渐变', 'Default'), 'wallpaper')
-        this.entryRow('material', t('材质与玻璃', 'Material & glass'), `${this.s.glassStrength}%`, 'material')
+        this.entryRow('material', t('磨砂与材质', 'Frosted glass'), `${this.s.glassStrength}%`, 'material')
       }
       .width('100%')
       .padding({ left: 14, right: 14, top: 6, bottom: 6 })
@@ -356,10 +405,10 @@ export struct SettingsPage {
       .borderRadius(18)
       .border({ width: 1, color: this.s.edgeColor() })
 
+      this.sectionTitle(t('导航与通知', 'Navigation & alerts'), '')
       Column({ space: 2 }) {
-        this.entryRow('notify', t('通知与提醒', 'Notifications'), '', 'notify')
-        this.entryRow('dock', t('悬浮底栏', 'Floating dock'), `${this.s.dockList().length}/5`, 'dock')
-        this.entryRow('live', t('联网更新', 'Live update'), this.s.netRefresh ? t('开', 'On') : t('关', 'Off'), 'live')
+        this.entryRow('dock', t('底部导航栏', 'Bottom navigation'), t(`${this.s.dockList().length} 项`, `${this.s.dockList().length} items`), 'dock')
+        this.entryRow('notify', t('通知与提醒', 'Notifications & alerts'), this.notifySummary(), 'notify')
       }
       .width('100%')
       .padding({ left: 14, right: 14, top: 6, bottom: 6 })
@@ -369,9 +418,22 @@ export struct SettingsPage {
       .borderRadius(18)
       .border({ width: 1, color: this.s.edgeColor() })
 
+      this.sectionTitle(t('数据', 'Data'), '')
       Column({ space: 2 }) {
-        this.entryRow('data', t('数据与缓存', 'Data & cache'), this.totalText, 'data')
-        this.entryRow('about', t('关于', 'About'), `v${APP_VERSION}`, 'about')
+        this.entryRow('live', t('数据更新', 'Data updates'), this.providerSummary(), 'live')
+        this.entryRow('data', t('数据与存储', 'Data & storage'), this.totalText, 'data')
+      }
+      .width('100%')
+      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+      .backgroundColor(this.s.surface())
+      .backgroundEffect(this.s.cardEffect())
+      .backgroundBlurStyle(this.s.cardBlur())
+      .borderRadius(18)
+      .border({ width: 1, color: this.s.edgeColor() })
+
+      this.sectionTitle(t('关于', 'About'), '')
+      Column({ space: 2 }) {
+        this.entryRow('about', t('关于 MatchdaySiu', 'About MatchdaySiu'), `v${APP_VERSION}`, 'about')
       }
       .width('100%')
       .padding({ left: 14, right: 14, top: 6, bottom: 6 })
@@ -864,18 +926,24 @@ export struct SettingsPage {
   @Builder
   notifyPage() {
     Column({ space: 10 }) {
-      this.switchRow(t('开赛提醒', 'Kickoff alert'), '', this.s.notifyMatch, (value: boolean) => {
-        this.s.notifyMatch = value;
-        this.s.saveSettings();
-      })
-      this.switchRow(t('比分变化', 'Score change'), '', this.s.notifyScore, (value: boolean) => {
-        this.s.notifyScore = value;
-        this.s.saveSettings();
-      })
-      this.switchRow(t('新闻推送', 'News push'), '', this.s.notifyNews, (value: boolean) => {
-        this.s.notifyNews = value;
-        this.s.saveSettings();
-      })
+      this.switchRow(t('主队赛程写入系统日历提醒', 'Home fixtures in system calendar'),
+        t('同步主队赛程到系统日历并设置开球提醒，需要日历权限', 'Syncs home fixtures to the system calendar with kick-off reminders; needs calendar permission'),
+        this.s.notifyMatch, (value: boolean) => {
+          this.s.notifyMatch = value;
+          this.s.saveSettings();
+        })
+      this.switchRow(t('比分变化通知', 'Score change alerts'),
+        t('应用在前台刷新时，主队比分或比赛状态变化会发送通知', 'When refreshing in the foreground, alerts on home-team score or status changes'),
+        this.s.notifyScore, (value: boolean) => {
+          this.s.notifyScore = value;
+          this.s.saveSettings();
+        })
+      this.switchRow(t('新闻推送', 'News alerts'),
+        t('应用在前台刷新时，发现新的主队动态会发送通知', 'When refreshing in the foreground, alerts on new home-team stories'),
+        this.s.notifyNews, (value: boolean) => {
+          this.s.notifyNews = value;
+          this.s.saveSettings();
+        })
       Row({ space: 8 }) {
         Text(t('免打扰', 'Quiet hours'))
           .fontSize(11)
@@ -901,6 +969,10 @@ export struct SettingsPage {
           .fontColor(this.p().muted)
       }
       .width('100%')
+      Text(t('免打扰仅对应用内通知生效，不影响系统日历提醒', 'Quiet hours only affect in-app notifications, not system calendar reminders'))
+        .fontSize(9)
+        .fontColor(this.p().muted)
+        .width('100%')
       Row({ space: 8 }) {
         McButton({
           label: t('发送测试通知', 'Send test'),
@@ -1027,35 +1099,67 @@ export struct SettingsPage {
   @Builder
   livePage() {
     Column({ space: 10 }) {
-      this.switchRow(t('启动后自动刷新', 'Auto refresh'), '', this.s.netRefresh, (value: boolean) => {
-        this.s.netRefresh = value;
-        this.s.saveSettings();
-      })
+      this.switchRow(t('启动时自动更新', 'Update on launch'),
+        t('仅在前台启动/手动刷新时请求数据，失败自动保留内嵌快照', 'Requests data on foreground launch or manual refresh; falls back to the snapshot on failure'),
+        this.s.netRefresh, (value: boolean) => {
+          this.s.netRefresh = value;
+          this.s.saveSettings();
+        })
+      this.sectionTitle(t('数据源', 'Source'),
+        t('切换数据源会清除实时缓存；自动与镜像优先会在失败时切换候选地址',
+          'Switching clears the live cache; auto and mirror-first fall back to the other candidate'))
       Row({ space: 8 }) {
         McChip({
-          label: 'ESPN',
-          active: this.s.provider === 'espn',
+          label: t('自动降级', 'Auto fallback'),
+          active: this.s.provider === 'auto',
           onTap: () => {
-            this.s.provider = 'espn';
-            this.s.saveSettings();
+            this.s.switchProvider('auto');
           },
         })
         McChip({
-          label: t('ESPN 镜像', 'ESPN mirror'),
-          active: this.s.provider === 'espn_mirror',
+          label: t('仅 ESPN', 'ESPN only'),
+          active: this.s.provider === 'espn',
           onTap: () => {
-            this.s.provider = 'espn_mirror';
-            this.s.saveSettings();
+            this.s.switchProvider('espn');
+          },
+        })
+        McChip({
+          label: t('镜像优先', 'Mirror first'),
+          active: this.s.provider === 'mirror',
+          onTap: () => {
+            this.s.switchProvider('mirror');
           },
         })
       }
       .width('100%')
-      if (this.s.provider === 'espn_mirror') {
-        this.inputRow(t('镜像地址', 'Mirror'), this.s.mirror, 'https://espn.example.com', (value: string) => {
-          this.s.mirror = value;
-          this.s.saveSettings();
-        })
+      if (this.s.provider !== 'espn') {
+        this.inputRow(
+          this.s.provider === 'mirror' ? t('镜像根地址', 'Mirror root') : t('备用镜像根地址', 'Fallback mirror root'),
+          this.s.mirror,
+          'https://your-mirror.example.com',
+          (value: string) => {
+            this.s.mirror = value;
+            this.s.saveSettings();
+          })
       }
+      Row({ space: 8 }) {
+        McButton({
+          label: t('测试连接', 'Test connection'),
+          kind: 'ghost',
+          onTap: () => {
+            this.testState = t('测试中…', 'Testing…');
+            testLiveSource().then((result: string) => {
+              this.testState = result === 'ok' ? t('连接成功', 'Connection OK') : t('连接失败', 'Connection failed');
+              this.toast(this.testState);
+            });
+          },
+        })
+        Text(this.testState.length > 0 ? this.testState : t('使用当前数据源检查一次积分榜接口', 'Check one standings request with the current source'))
+          .fontSize(10)
+          .fontColor(this.p().muted)
+          .layoutWeight(1)
+      }
+      .width('100%')
       Row({ space: 8 }) {
         Text(t('刷新间隔', 'Interval'))
           .fontSize(11)
@@ -1073,10 +1177,10 @@ export struct SettingsPage {
           .fontColor(this.p().muted)
       }
       .width('100%')
-      this.inputRow(t('代理', 'Proxy'), this.s.proxy, 'http://127.0.0.1:7890', (value: string) => {
-        this.s.proxy = value;
-        this.s.saveSettings();
-      })
+      Text(this.s.dataStampText())
+        .fontSize(9)
+        .fontColor(this.p().muted)
+        .width('100%')
       Row({ space: 8 }) {
         McButton({
           label: this.s.refreshing ? t('更新中…', 'Updating…') : t('立即刷新', 'Refresh now'),
@@ -1128,13 +1232,13 @@ export struct SettingsPage {
       }, (entry: McCacheEntry) => `${entry.key}-${entry.size}`)
       Row({ space: 8 }) {
         McButton({
-          label: t('一键清理缓存', 'Clear all cache'),
+          label: t('清除联网缓存', 'Clear live cache'),
           kind: 'danger',
           onTap: () => {
-            this.s.clearCache('all');
+            this.s.clearCache('live');
             this.cacheTick++;
             this.refreshCacheText();
-            this.toast(t('缓存已清理', 'Cache cleared'));
+            this.toast(t('联网缓存已清理', 'Live cache cleared'));
           },
         })
         Text(`${t('已清理', 'Cleared')} ${this.cacheTick}${t(' 次', ' times')}`)
@@ -1159,16 +1263,62 @@ export struct SettingsPage {
       }
       .width('100%')
       Row() {
-        Text(t('恢复默认设置', 'Reset settings'))
-          .fontSize(12)
-          .fontColor(this.p().ink)
-        Blank()
+        Column({ space: 2 }) {
+          Text(t('恢复默认外观', 'Reset appearance'))
+            .fontSize(12)
+            .fontColor(this.p().ink)
+          Text(t('主题、字体、玻璃、壁纸、底栏与首页布局', 'Theme, font, glass, wallpaper, dock and home layout'))
+            .fontSize(9)
+            .fontColor(this.p().muted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
         Text(t('恢复', 'Reset'))
           .fontSize(12)
           .fontColor(this.p().accent)
           .padding({ left: 6, right: 6, top: 4, bottom: 4 })
           .onClick(() => {
-            this.reset();
+            this.confirmReset('appearance');
+          })
+      }
+      .width('100%')
+      Row() {
+        Column({ space: 2 }) {
+          Text(t('重置所有设置', 'Reset all settings'))
+            .fontSize(12)
+            .fontColor(this.p().ink)
+          Text(t('外观 + 语言、通知、联网、主队、昵称、关注与收藏', 'Appearance plus language, alerts, live, club, profile, following and saves'))
+            .fontSize(9)
+            .fontColor(this.p().muted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Text(t('重置', 'Reset'))
+          .fontSize(12)
+          .fontColor(this.p().accent)
+          .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+          .onClick(() => {
+            this.confirmReset('settings');
+          })
+      }
+      .width('100%')
+      Row() {
+        Column({ space: 2 }) {
+          Text(t('清除全部数据', 'Clear all data'))
+            .fontSize(12)
+            .fontColor('#C0392B')
+          Text(t('设置 + 联网缓存 + 已读记录 + 自定义壁纸，不可撤销', 'Settings + live cache + read state + custom wallpaper; irreversible'))
+            .fontSize(9)
+            .fontColor(this.p().muted)
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1)
+        Text(t('清除', 'Clear'))
+          .fontSize(12)
+          .fontColor('#C0392B')
+          .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+          .onClick(() => {
+            this.confirmReset('all');
           })
       }
       .width('100%')

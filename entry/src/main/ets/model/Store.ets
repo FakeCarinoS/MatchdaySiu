@@ -88,7 +88,7 @@ export class AppStore {
   @Trace netRefresh: boolean = true;
   @Trace refreshMinutes: number = 10;
   @Trace proxy: string = '';
-  @Trace provider: string = 'espn';
+  @Trace provider: string = 'auto';
   @Trace mirror: string = '';
   @Trace fdToken: string = '';
   @Trace tsdbKey: string = '123';
@@ -1180,10 +1180,9 @@ export class AppStore {
           ? 10
           : Math.min(REFRESH_MAX_MINUTES, Math.max(REFRESH_MIN_MINUTES, Math.round(refreshMins)));
         this.proxy = this.str(map['proxy'], '');
-        this.provider = this.str(map['provider'], 'espn');
+        const rawProvider = this.str(map['provider'], 'auto');
+        this.provider = rawProvider === 'espn_mirror' ? 'auto' : rawProvider;
         this.mirror = this.str(map['mirror'], '');
-        this.fdToken = this.str(map['fdToken'], '');
-        this.tsdbKey = this.str(map['tsdbKey'], '123');
         const readRaw = this.str(map['readNews'], '');
         this.readNews = readRaw.length > 0 ? readRaw.split('|') : [];
         const scale = this.num(map['fontScale'], 1);
@@ -1251,11 +1250,8 @@ export class AppStore {
       'autoTheme': this.autoTheme,
       'netRefresh': this.netRefresh,
       'refreshMinutes': this.refreshMinutes,
-      'proxy': this.proxy,
       'provider': this.provider,
       'mirror': this.mirror,
-      'fdToken': this.fdToken,
-      'tsdbKey': this.tsdbKey,
       'readNews': this.readNews.join('|'),
       'fontScale': `${this.fontScale}`,
     };
@@ -1309,6 +1305,71 @@ export class AppStore {
     const value = Number.isNaN(scale) ? 1 : Math.min(1.2, Math.max(0.9, Math.round(scale * 10) / 10));
     this.fontScale = value;
     this.applyFontScale();
+    this.saveSettings();
+  }
+
+  switchProvider(next: string): void {
+    if (next === this.provider) {
+      return;
+    }
+    this.provider = next;
+    this.clearCache('live');
+    this.saveSettings();
+  }
+
+  resetAppearance(): void {
+    this.theme = 'paper';
+    this.autoTheme = false;
+    this.customBg = '#EEF3E8';
+    this.frosted = true;
+    this.glass = 2;
+    this.glassStrength = 62;
+    this.cardOpacity = 100;
+    this.effectMode = 'synthetic';
+    this.imStyle = 1;
+    this.bgVeilStrength = 62;
+    this.glow = false;
+    this.dockStyle = 'float';
+    this.dockModules = [];
+    this.dockCollapsed = false;
+    this.homeCards = [];
+    this.quickHidden = [];
+    this.fontScale = 1;
+    this.clearCache('background');
+    this.applyColorMode();
+    this.applyFontScale();
+    this.saveSettings();
+  }
+
+  resetAllSettings(): void {
+    this.resetAppearance();
+    this.lang = 'zh';
+    this.netRefresh = true;
+    this.refreshMinutes = 10;
+    this.provider = 'auto';
+    this.mirror = '';
+    this.notifyMatch = true;
+    this.notifyScore = true;
+    this.notifyNews = false;
+    this.quietStart = 23;
+    this.quietEnd = 7;
+    this.readNews = [];
+    this.followIds = [];
+    this.favMatches = [];
+    this.favNews = [];
+    this.nickname = '';
+    this.avatarUri = '';
+    this.avatarPreset = '';
+    this.homeId = this.snapshot.default_home_id ?? '83';
+    this.clearCache('live');
+    this.saveSettings();
+  }
+
+  clearAllData(): void {
+    this.resetAllSettings();
+    this.clearCache('all');
+    this.liveNews = [];
+    this.loadNews();
     this.saveSettings();
   }
 
