@@ -19,13 +19,63 @@ import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { applyBarStyle } from '../common/Window';
 import { preferences } from '@kit.ArkData';
+import { systemShare } from '@kit.ShareKit';
 import { store } from '../model/Store';
 import { stopLiveView } from '../service/LiveView';
+import { extractHttpUrl } from '../service/Stream';
+import { MODULES } from '../model/StoreConfig';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
+  private decodeSafe(text: string): string {
+    try {
+      return decodeURIComponent(text);
+    } catch (error) {
+      return text;
+    }
+  }
+
+  private queryParam(uri: string, key: string): string {
+    const q = uri.indexOf('?');
+    if (q < 0) {
+      return '';
+    }
+    const parts = uri.substring(q + 1).split('&');
+    for (let i = 0; i < parts.length; i++) {
+      const pair = parts[i];
+      const eq = pair.indexOf('=');
+      const name = eq >= 0 ? pair.substring(0, eq) : pair;
+      if (name === key) {
+        return eq >= 0 ? pair.substring(eq + 1) : '';
+      }
+    }
+    return '';
+  }
+
+  private applySharedText(want: Want): void {
+    systemShare.getSharedData(want).then((data: systemShare.SharedData) => {
+      const records = data.getRecords();
+      for (let i = 0; i < records.length; i++) {
+        const record = records[i];
+        const url = extractHttpUrl(record.content ?? '');
+        if (url.length > 0) {
+          const title = record.title ?? '';
+          store().pendingStreamTitle = title.length > 0 && title !== url ? title : '';
+          store().pendingStreamUrl = url;
+          return;
+        }
+      }
+    }).catch((error: BusinessError) => {
+      hilog.warn(DOMAIN, 'testTag', 'shared data parse failed: %{public}s', error.message);
+    });
+  }
+
   private handleDeepLink(want: Want): void {
+    if (want.action === 'ohos.want.action.sendData') {
+      this.applySharedText(want);
+      return;
+    }
     const params = want.parameters;
     if (params !== undefined) {
       const target = params['targetPage'];
@@ -39,24 +89,41 @@ export default class EntryAbility extends UIAbility {
       }
     }
     const uri = want.uri ?? '';
-    if (!uri.startsWith('matchdaysiu://match')) {
+    if (!uri.startsWith('matchdaysiu://')) {
       return;
     }
-    let rest = uri.substring('matchdaysiu://match'.length);
-    if (rest.startsWith('/')) {
-      rest = rest.substring(1);
+    const body = uri.substring('matchdaysiu://'.length);
+    const qIndex = body.indexOf('?');
+    let path = qIndex >= 0 ? body.substring(0, qIndex) : body;
+    if (path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
     }
-    if (rest.startsWith('?id=')) {
-      rest = rest.substring(4);
-    }
-    if (rest.indexOf('?') >= 0) {
-      rest = rest.substring(0, rest.indexOf('?'));
-    }
-    if (rest.length === 0) {
+    if (path === 'stream' || path.startsWith('stream/')) {
+      const url = this.decodeSafe(this.queryParam(uri, 'url'));
+      if (url.startsWith('http')) {
+        store().pendingStreamTitle = '';
+        store().pendingStreamUrl = url;
+      }
       return;
     }
-    store().pendingMatchId = decodeURIComponent(rest);
-    store().module = 'fixtures';
+    if (path.startsWith('tab/')) {
+      const target = path.substring(4);
+      if (MODULES.indexOf(target) >= 0) {
+        store().module = target;
+      }
+      return;
+    }
+    if (path.startsWith('match')) {
+      let rest = path.startsWith('match/') ? path.substring(6) : '';
+      if (rest.length === 0) {
+        rest = this.decodeSafe(this.queryParam(uri, 'id'));
+      }
+      if (rest.length === 0) {
+        return;
+      }
+      store().pendingMatchId = this.decodeSafe(rest);
+      store().module = 'fixtures';
+    }
   }
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {

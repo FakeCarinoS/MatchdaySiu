@@ -422,3 +422,9 @@ export interface McCacheEntry {
   label: string;
   size: number;
 }
+
+export interface McStreamLink {
+  url: string;
+  title: string;
+  addedAt: number;
+}

@@ -41,6 +41,7 @@ import {
   McTeamStats,
   McTeamStatsFile,
   McTimelineFile,
+  McStreamLink,
   McTransfersFile,
   McTransferTeam,
   CustomNameOverride,
@@ -116,6 +117,11 @@ export class AppStore implements McResetTarget {
   @Trace settingsPage: string = '';
   @Trace overlayDepth: number = 0;
   @Trace newsReaderOpen: boolean = false;
+  @Trace pendingStreamUrl: string = '';
+  @Trace pendingStreamTitle: string = '';
+  @Trace streamLinks: Record<string, McStreamLink> = {};
+  @Trace playingStreamUrl: string = '';
+  @Trace playingStreamTitle: string = '';
   @Trace lookAt: number = 0;
   @Trace wallAccent: string = '#0A59F7';
   @Trace wallSoft: string = '#E8F0FE';
@@ -1165,6 +1171,108 @@ export class AppStore implements McResetTarget {
     return listCustomNames(this.customNames);
   }
 
+  streamOf(matchId: string): McStreamLink | undefined {
+    return this.streamLinks[matchId];
+  }
+
+  setStream(matchId: string, url: string, title: string): void {
+    if (matchId.length === 0 || url.length === 0) {
+      return;
+    }
+    const next: Record<string, McStreamLink> = {};
+    const keys = Object.keys(this.streamLinks);
+    for (let i = 0; i < keys.length; i++) {
+      next[keys[i]] = this.streamLinks[keys[i]];
+    }
+    next[matchId] = { url: url, title: title, addedAt: Date.now() };
+    this.streamLinks = next;
+    this.saveStreamLinks();
+  }
+
+  removeStream(matchId: string): void {
+    if (this.streamLinks[matchId] === undefined) {
+      return;
+    }
+    const next: Record<string, McStreamLink> = {};
+    const keys = Object.keys(this.streamLinks);
+    for (let i = 0; i < keys.length; i++) {
+      if (keys[i] !== matchId) {
+        next[keys[i]] = this.streamLinks[keys[i]];
+      }
+    }
+    this.streamLinks = next;
+    this.saveStreamLinks();
+  }
+
+  clearPendingStream(): void {
+    this.pendingStreamUrl = '';
+    this.pendingStreamTitle = '';
+  }
+
+  playStream(url: string, title: string): void {
+    if (url.length === 0) {
+      return;
+    }
+    this.playingStreamTitle = title;
+    this.playingStreamUrl = url;
+  }
+
+  stopStream(): void {
+    this.playingStreamUrl = '';
+    this.playingStreamTitle = '';
+  }
+
+  streamCount(): number {
+    return Object.keys(this.streamLinks).length;
+  }
+
+  private async loadStreamLinks(): Promise<void> {
+    if (this.prefs === undefined) {
+      return;
+    }
+    try {
+      const raw = await this.prefs.get('streamLinks', '');
+      const text = raw as string;
+      if (text.length === 0) {
+        return;
+      }
+      const parsed = JSON.parse(text) as Record<string, McStreamLink>;
+      const out: Record<string, McStreamLink> = {};
+      const keys = Object.keys(parsed);
+      for (let i = 0; i < keys.length; i++) {
+        const key = keys[i];
+        const item = parsed[key];
+        if (key.length > 0 && item !== undefined && typeof item.url === 'string' && item.url.length > 0) {
+          out[key] = {
+            url: item.url,
+            title: typeof item.title === 'string' ? item.title : '',
+            addedAt: typeof item.addedAt === 'number' ? item.addedAt : 0,
+          };
+        }
+      }
+      this.streamLinks = out;
+    } catch (error) {
+      this.streamLinks = {};
+    }
+  }
+
+  private saveStreamLinks(): void {
+    if (this.prefs === undefined) {
+      return;
+    }
+    const raw = JSON.stringify(this.streamLinks);
+    try {
+      this.prefs.putSync('streamLinks', raw);
+      this.prefs.flush();
+    } catch (error) {
+      this.prefs.put('streamLinks', raw).then(() => {
+        if (this.prefs !== undefined) {
+          this.prefs.flush();
+        }
+      });
+    }
+  }
+
   private async loadCustomNames(): Promise<void> {
     if (this.prefs === undefined) {
       return;
@@ -1283,6 +1391,7 @@ export class AppStore implements McResetTarget {
       return;
     }
     await this.loadCustomNames();
+    await this.loadStreamLinks();
     const raw = await this.prefs.get('settings', '{}');
     const text = raw as string;
     applyStoredSettings(this, text);
@@ -1395,6 +1504,10 @@ export class AppStore implements McResetTarget {
   clearAllData(): void {
     this.resetAllSettings();
     this.clearAllCustomNames();
+    this.streamLinks = {};
+    this.saveStreamLinks();
+    this.clearPendingStream();
+    this.stopStream();
     this.clearCache('all');
     this.liveNews = [];
     this.loadNews();
