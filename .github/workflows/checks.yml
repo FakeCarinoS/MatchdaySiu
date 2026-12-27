@@ -28,6 +28,29 @@ jobs:
               sys.exit(1)
           print('JSON files OK')
           PY
+      - name: Verify version consistency
+        run: |
+          python3 - <<'PY'
+          import re, pathlib, sys
+          app = pathlib.Path('AppScope/app.json5').read_text(encoding='utf-8')
+          info = pathlib.Path('entry/src/main/ets/common/AppInfo.ets').read_text(encoding='utf-8')
+          app_version = re.search(r'"versionName"\s*:\s*"([^"]+)"', app)
+          app_build = re.search(r'"versionCode"\s*:\s*(\d+)', app)
+          info_version = re.search(r"APP_VERSION: string = '([^']+)'", info)
+          info_build = re.search(r"APP_BUILD: string = '([^']+)'", info)
+          if not (app_version and app_build and info_version and info_build):
+              print('Could not read version fields')
+              sys.exit(1)
+          if app_version.group(1) != info_version.group(1) or app_build.group(1) != info_build.group(1):
+              print(f'Version mismatch: app.json5={app_version.group(1)}/{app_build.group(1)} AppInfo={info_version.group(1)}/{info_build.group(1)}')
+              sys.exit(1)
+          for name in ('README.md', 'README_EN.md'):
+              text = pathlib.Path(name).read_text(encoding='utf-8')
+              if f'Version-{app_version.group(1)}-blue' not in text or f'MatchdaySiu-v{app_version.group(1)}-debug.hap' not in text:
+                  print(f'{name} does not reference version {app_version.group(1)}')
+                  sys.exit(1)
+          print(f'Version consistency OK: {app_version.group(1)} ({app_build.group(1)})')
+          PY
       - name: Guard against secrets and local artifacts
         run: |
           python3 - <<'PY'

@@ -34,11 +34,17 @@ cd MatchdaySiu
 - 纯逻辑优先放入不依赖系统 Kit 的模块（如 `service/IcsFormat.ets`），并补充 Hypium 单测。
 - 不提交 `.deveco/`、构建产物、签名证书、密码或 token。
 
-## 提交规范
+## Git 工作流
 
-- 分支命名：`feature/xxx`、`fix/xxx`、`docs/xxx`。
-- 提交信息建议使用 Conventional Commits，例如 `feat: add team form card`、`fix: correct calendar date filter`。
+- `main` 为受保护分支，始终可发布：禁止直接推送与强制推送，需通过 PR（squash merge）合入，且 CI `Repository Checks` 通过。
+- 分支命名：`feature/xxx`、`fix/xxx`、`docs/xxx`、`chore/xxx`，从最新 `main` 拉出，合入后自动删除。
+- 提交信息使用 Conventional Commits，例如 `feat(dock): add arc menu`、`fix: correct calendar date filter`、`docs: update releasing guide`。
 - 每个 PR 聚焦单一目的，并在描述中说明改动内容、验证方式与截图（如涉及 UI）。
+- 克隆后启用仓库钩子（拦截 `.deveco/`、构建产物、签名材料与含签名配置的 `build-profile.json5`）：
+  ```bash
+  git config core.hooksPath .githooks
+  ```
+- 用户可见变更需在 `CHANGELOG.md` 的 `## [Unreleased]` 下登记；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 数据与素材
 
