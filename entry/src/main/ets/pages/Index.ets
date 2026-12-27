@@ -600,7 +600,6 @@ struct Index {
       if (this.s.ready && !this.rail()) {
         Column() {
           FloatingDock()
-            .margin({ bottom: this.insetBottom > 0 ? this.insetBottom - 6 : 6 })
         }
         .width('100%')
         .height('100%')

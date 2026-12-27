@@ -79,6 +79,7 @@ entry/src/main/
 - **分享与深链**：比赛详情通过 `service/Share.ets` 调用 Share Kit 分享文本；`module.json5` 声明 `matchdaysiu://match/<id>` 隐式深链，`EntryAbility` 解析后写入 `pendingMatchId` 并切到赛程页。
 - **服务卡片**：`form_config.json` 声明 `NextMatchCard`（2×2 / 2×4），`EntryFormAbility` 从 preferences 的 `card_cache` 读取下一场主队信息；`AppStore` 在主队/语言/实时数据变化时刷新该缓存。卡片点击通过 `postCardAction` 路由到 `EntryAbility` 并打开对应比赛详情。
 - **实况窗**：`service/LiveView.ets` 在主队比赛进行中调用 Live View Kit 的 SCORE 模板创建/更新本地实况窗，比赛结束后停止；调用前检查 `isLiveViewEnabled()`，未开通权益或关闭开关时静默降级。实况窗展示依赖 AGC 开通「实况窗服务」权益，后台更新需后续接入 Push Kit。
+- **底部导航**：`AppStore.dockMode` 支持 `smart`（智能收纳）/ `orb`（仅悬浮球）/ `dock`（仅底栏）；`smart` 模式下滚动由 `noteScrollStart` 置 `dockCollapsed`，`FloatingDock.ets` 将完整胶囊整体 `translate/opacity` 退场并显示 52vp 悬浮球，点击悬浮球直接恢复底栏；`orb` 模式下悬浮球常驻，点击调用 `orbTap` 以操作手一侧为圆心按 6°–84° 扇形展开其余板块（`position` + 错峰 `transition` + `motionCurve`），选择后 `go(key)` 切页并收起；`dock` 模式不触发收纳。使用 `@kit.MultimodalAwarenessKit` 的 `operatingHandChanged` 自动跟随操作手（API 15+，`ohos.permission.DETECT_GESTURE`），无能力/无权限时降级到右侧；`SettingsCodec` 兼容旧键 `dockAutoHide` 迁移到 `dockMode`。
 - **系统日历**：`Calendar.ets` 申请日历读写权限后创建本地账户事件并设置提醒。
 
 ## 测试

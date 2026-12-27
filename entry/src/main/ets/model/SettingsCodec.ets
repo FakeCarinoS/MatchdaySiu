@@ -13,6 +13,8 @@ export interface McSettingsTarget {
   homeCards: string[];
   dockModules: string[];
   dockStyle: string;
+  dockMode: string;
+  dockGrip: boolean;
   bgVeilStrength: number;
   glow: boolean;
   nickname: string;
@@ -110,6 +112,14 @@ export function applyStoredSettings(target: McSettingsTarget, text: string): voi
     const imLevel = num(map['imStyle'], 1);
     target.imStyle = Number.isNaN(imLevel) ? 1 : Math.min(4, Math.max(0, Math.round(imLevel)));
     target.dockStyle = str(map['dockStyle'], 'float');
+    const rawDockMode = str(map['dockMode'], '');
+    if (rawDockMode === 'smart' || rawDockMode === 'orb' || rawDockMode === 'dock') {
+      target.dockMode = rawDockMode;
+    } else {
+      const oldAuto = map['dockAutoHide'];
+      target.dockMode = (oldAuto === false || oldAuto === 'false') ? 'dock' : 'smart';
+    }
+    target.dockGrip = bool(map['dockGrip'], true);
     const dockRaw = str(map['dockModules'], '');
     target.dockModules = sanitizeDockModules(dockRaw.length > 0 ? dockRaw.split('|') : []);
     const cardRaw = str(map['homeCards'], '');
@@ -167,6 +177,8 @@ export function serializeSettings(target: McSettingsTarget): string {
     'imStyle': target.imStyle,
     'dockStyle': target.dockStyle,
     'dockModules': target.dockModules.join('|'),
+    'dockMode': target.dockMode,
+    'dockGrip': target.dockGrip,
     'homeCards': target.homeCards.join('|'),
     'bgVeil': `${target.bgVeilStrength}`,
     'glow': target.glow ? '1' : '0',
@@ -207,6 +219,8 @@ export function resetAppearanceFields(target: McResetTarget): void {
   target.bgVeilStrength = 62;
   target.glow = false;
   target.dockStyle = 'float';
+  target.dockMode = 'smart';
+  target.dockGrip = true;
   target.dockModules = [];
   target.homeCards = [];
   target.quickHidden = [];

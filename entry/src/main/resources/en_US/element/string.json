@@ -163,6 +163,10 @@
     {
       "name": "next_match_card_empty",
       "value": "Open app to view fixtures"
+    },
+    {
+      "name": "gesture_reason",
+      "value": "Used to adapt floating navigation to the hand you use"
     }
   ]
 }

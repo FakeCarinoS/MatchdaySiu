@@ -163,6 +163,10 @@
     {
       "name": "next_match_card_empty",
       "value": "打开应用查看主队赛程"
+    },
+    {
+      "name": "gesture_reason",
+      "value": "用于根据握持手或操作手状态调整悬浮导航与快捷入口的位置"
     }
   ]
 }

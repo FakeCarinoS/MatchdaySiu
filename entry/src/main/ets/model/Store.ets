@@ -85,6 +85,8 @@ export class AppStore implements McResetTarget {
   @Trace dockModules: string[] = [];
   @Trace dockStyle: string = 'float';
   @Trace dockCollapsed: boolean = false;
+  @Trace dockMode: string = 'smart';
+  @Trace dockGrip: boolean = true;
   @Trace notifyMatch: boolean = true;
   @Trace notifyScore: boolean = true;
   @Trace notifyNews: boolean = false;
@@ -1927,7 +1929,7 @@ export class AppStore implements McResetTarget {
       clearTimeout(this.scrollTimer);
       this.scrollTimer = -1;
     }
-    if (!this.dockCollapsed) {
+    if (this.dockMode === 'smart' && !this.dockCollapsed) {
       this.dockCollapsed = true;
     }
   }
@@ -1937,12 +1939,6 @@ export class AppStore implements McResetTarget {
       clearTimeout(this.scrollTimer);
       this.scrollTimer = -1;
     }
-    this.scrollTimer = setTimeout(() => {
-      this.scrollTimer = -1;
-      if (this.dockCollapsed) {
-        this.dockCollapsed = false;
-      }
-    }, 650);
   }
 }
 

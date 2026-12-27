@@ -806,6 +806,7 @@ export struct HomePage {
       .padding({ left: 16, right: 16, top: 12 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
     }
     .scrollBar(scrollBarState(this.s.layout))
+    .onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
     .width('100%')
     .height('100%')
   }
