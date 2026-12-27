@@ -1924,10 +1924,24 @@ export class AppStore implements McResetTarget {
     return `#${two(r)}${two(g)}${two(b)}`;
   }
 
+  dockGuardUntil: number = 0;
+
+  guardDock(): void {
+    this.dockGuardUntil = Date.now() + 500;
+  }
+
+  holdDockOpen(): void {
+    this.dockCollapsed = false;
+    this.guardDock();
+  }
+
   noteScrollStart(): void {
     if (this.scrollTimer !== -1) {
       clearTimeout(this.scrollTimer);
       this.scrollTimer = -1;
+    }
+    if (Date.now() < this.dockGuardUntil) {
+      return;
     }
     if (this.dockMode === 'smart' && !this.dockCollapsed) {
       this.dockCollapsed = true;

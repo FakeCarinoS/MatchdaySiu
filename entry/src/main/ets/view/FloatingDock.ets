@@ -48,6 +48,13 @@ export struct FloatingDock {
     this.s.dockCollapsed = false;
   }
 
+  @Monitor('s.module')
+  onModuleChanged(): void {
+    if (this.s.dockMode === 'smart' && !this.s.dockCollapsed) {
+      this.s.guardDock();
+    }
+  }
+
   private bindGrip(): void {
     if (this.gripBound || !this.s.dockGrip) {
       return;
@@ -166,18 +173,18 @@ export struct FloatingDock {
     }
     if (this.s.dockMode === 'smart' && this.s.dockCollapsed) {
       this.orbOpen = false;
-      this.s.dockCollapsed = false;
+      this.s.holdDockOpen();
     }
   }
 
   private go(key: string): void {
+    if (this.s.dockMode === 'smart') {
+      this.s.holdDockOpen();
+    }
     if (this.s.module !== key) {
       this.s.module = key;
     }
     this.orbOpen = false;
-    if (this.s.dockMode === 'smart') {
-      this.s.dockCollapsed = false;
-    }
   }
 
   @Builder
@@ -205,6 +212,11 @@ export struct FloatingDock {
     .accessibilityGroup(true)
     .accessibilityText(moduleLabel(key))
     .accessibilityLevel('yes')
+    .onTouch((event: TouchEvent) => {
+      if (event.type === TouchType.Down && this.s.dockMode === 'smart') {
+        this.s.guardDock();
+      }
+    })
     .onClick(() => {
       this.go(key);
     })

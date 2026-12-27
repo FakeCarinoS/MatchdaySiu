@@ -284,7 +284,15 @@ export struct StandingsPage {
             }, (item: McStandingRow) => `${this.comp}-${item.rank ?? 0}-${item.team_id ?? ''}`)
           }
           .divider({ strokeWidth: 1, color: withAlpha(this.p().line, 0.7) })
-          .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
+          .scrollBar(scrollBarState(this.s.layout))
+          .onDidScroll((scrollOffset: number, state: ScrollState) => {
+            if (Math.abs(scrollOffset) > 0.3) {
+              this.s.noteScrollStart();
+            }
+          })
+          .onScrollStop(() => {
+            this.s.noteScrollStop();
+          })
           .layoutWeight(1)
           .width('100%')
         }
@@ -307,7 +315,15 @@ export struct StandingsPage {
               }, (item: McStandingRow) => `${this.comp}-${item.rank ?? 0}-${item.team_id ?? ''}`)
             }
             .divider({ strokeWidth: 1, color: withAlpha(this.p().line, 0.7) })
-            .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
+            .scrollBar(scrollBarState(this.s.layout))
+            .onDidScroll((scrollOffset: number, state: ScrollState) => {
+              if (Math.abs(scrollOffset) > 0.3) {
+                this.s.noteScrollStart();
+              }
+            })
+            .onScrollStop(() => {
+              this.s.noteScrollStop();
+            })
             .layoutWeight(1)
             .width('100%')
           }

@@ -362,7 +362,15 @@ export struct NewsPage {
         .lanes(this.expanded() ? 2 : 1, 8)
         .cachedCount(6)
         .layoutWeight(1)
-        .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
+        .scrollBar(scrollBarState(this.s.layout))
+        .onDidScroll((scrollOffset: number, state: ScrollState) => {
+          if (Math.abs(scrollOffset) > 0.3) {
+            this.s.noteScrollStart();
+          }
+        })
+        .onScrollStop(() => {
+          this.s.noteScrollStop();
+        })
         .width('100%')
       }
     }

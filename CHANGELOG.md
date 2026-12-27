@@ -4,7 +4,11 @@
 
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
-## [Unreleased]
+## [0.1.3] - 2026-12-27
+
+### Fixed
+
+- 修复智能收纳模式下底栏可见时，点击或切换板块会闪现悬浮球再变回底栏的问题：页面滚动监听改为 `onDidScroll` 并加偏移阈值，底栏点击/切页与悬浮球恢复时设置短暂守卫窗口保持底栏展开。
 
 ### Added
 

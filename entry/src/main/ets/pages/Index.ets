@@ -3,6 +3,7 @@ import { mediaquery } from '@kit.ArkUI';
 import { AppStore, store } from '../model/Store';
 import { MODULES } from '../model/StoreConfig';
 import { compLabel, moduleLabel, moduleShort, t } from '../common/I18n';
+import { APP_VERSION } from '../common/AppInfo';
 import { McPalette, isNight, withAlpha, MOTION_FAST, pageSwap, blobSecond, blobThird } from '../common/Theme';
 import { CONTENT_MAX, LAYOUT_COMPACT, isExpanded, isRail, layoutOf, railWidth } from '../common/Responsive';
 import { McMetrics, applyImmersive, watchWindow } from '../common/Window';
@@ -296,7 +297,7 @@ struct Index {
       }, (key: string) => key)
       Blank()
       if (isExpanded(this.layout)) {
-        Text('v0.1.1-harmony')
+        Text(`v${APP_VERSION}-harmony`)
           .fontSize(9)
           .fontColor(this.p().muted)
           .padding({ bottom: 8 })

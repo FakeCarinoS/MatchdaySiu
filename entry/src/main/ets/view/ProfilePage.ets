@@ -862,7 +862,14 @@ export struct ProfilePage {
           .padding({ left: 16, right: 16, top: 8 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
         }
         .scrollBar(scrollBarState(this.s.layout))
-        .onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
+        .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+          if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
+            this.s.noteScrollStart();
+          }
+        })
+        .onScrollStop(() => {
+          this.s.noteScrollStop();
+        })
         .width('100%')
         .height('100%')
 

@@ -169,7 +169,15 @@ export struct ClubPage {
       }
       .width('100%')
     }
-    .scrollBar(scrollBarState(this.s.layout)).onTouch((event: TouchEvent) => { if (event.type === TouchType.Move) { this.s.noteScrollStart(); } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.s.noteScrollStop(); } })
+    .scrollBar(scrollBarState(this.s.layout))
+    .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+      if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
+        this.s.noteScrollStart();
+      }
+    })
+    .onScrollStop(() => {
+      this.s.noteScrollStop();
+    })
     .width('100%')
     .height('100%')
   }
