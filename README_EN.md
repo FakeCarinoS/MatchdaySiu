@@ -59,6 +59,7 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 | Team Data | Domestic and Champions League record cards, goals for/against per game vs. league average, top three for goals / assists / cards / market value, total squad value, transfers in and out |
 | Club | Club profile (full name, city, stadium capacity, coach, squad size, total value, website, primary colour) and trophy room |
 | News | Embedded news feed; unread badges and read state persisted; in-app Web reader (hides clutter, follows font scale) with the system browser as a secondary option |
+| Live streams | Share a live page from the browser or paste a link and attach it to a match; watch from match details in a full-screen in-app Web player (with browser fallback); manage saved links from Me |
 | Settings | Chinese / English, three themes, three density levels, frosted glass toggle, home team switch, custom background image, live status, ESPN mirror URL, refresh interval, `.ics` export, reset to defaults |
 
 - **Offline first**: all static data (fixtures, standings, squads, players, news snapshot, club and league crests) is bundled in `rawfile`, so the app is fully usable on first launch.

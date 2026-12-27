@@ -9,6 +9,7 @@ import { moduleIcon } from '../common/Icons';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import lazy { SettingsPage } from './SettingsPage';
+import { StreamManagerPanel } from './StreamPanel';
 
 interface McAvatarPreset {
   key: string;
@@ -580,9 +581,14 @@ export struct ProfilePage {
   menuRow(icon: string, title: string, desc: string, page: string) {
     Row({ space: 10 }) {
       Column() {
-        SymbolGlyph(moduleIcon(icon, true))
-          .fontSize(16)
-          .fontColor([this.p().accent])
+        if (icon === 'stream') {
+          Text('📺')
+            .fontSize(14)
+        } else {
+          SymbolGlyph(moduleIcon(icon, true))
+            .fontSize(16)
+            .fontColor([this.p().accent])
+        }
       }
       .width(30)
       .height(30)
@@ -604,7 +610,12 @@ export struct ProfilePage {
     .width('100%')
     .padding({ top: 9, bottom: 9 })
     .onClick(() => {
-      this.openSettings(page);
+      if (page === 'streams') {
+        this.sheetMode = 'streams';
+        this.avatarOpen = true;
+      } else {
+        this.openSettings(page);
+      }
     })
   }
 
@@ -612,6 +623,8 @@ export struct ProfilePage {
   menuSection() {
     Column({ space: 2 }) {
       this.menuRow('settings', t('设置中心', 'Settings'), t('外观 · 通知 · 底栏 · 数据', 'Look · alerts · dock · data'), 'root')
+      this.menuRow('stream', t('直播链接', 'Live stream links'),
+        `${t('已保存', 'Saved')} ${this.s.streamCount()} ${t('条', '')} · ${t('粘贴或管理', 'paste / manage')}`, 'streams')
       this.menuRow('club', t('主队与背景', 'Club & wallpaper'), t('壁纸、主队、光晕', 'Wallpaper, club, glow'), 'wallpaper')
       this.menuRow('teamdata', t('数据与缓存', 'Data & cache'), t('缓存、导出、联网', 'Cache, export, live'), 'data')
       this.menuRow('news', t('通知与提醒', 'Notifications'), t('开赛、比分、免打扰', 'Kickoff, score, quiet'), 'notify')
@@ -670,6 +683,12 @@ export struct ProfilePage {
   sheetBody() {
     if (this.sheetMode === 'nick') {
       this.nicknameSheet()
+    } else if (this.sheetMode === 'streams') {
+      StreamManagerPanel({
+        onClose: () => {
+          this.avatarOpen = false;
+        },
+      })
     } else {
       this.avatarSheet()
     }

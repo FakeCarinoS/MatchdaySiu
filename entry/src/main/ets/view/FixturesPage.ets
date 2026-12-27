@@ -1,4 +1,4 @@
-import { McEvent, McMatch } from '../model/Types';
+import { McEvent, McMatch, McStreamLink } from '../model/Types';
 import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { common } from '@kit.AbilityKit';
 import { addMatchToCalendar, McCalendarEvent } from '../service/Calendar';
@@ -10,6 +10,7 @@ import { McChip } from '../common/McChip';
 import { refreshLive } from '../service/Live';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
 import { matchShareText, sharePlainText } from '../service/Share';
+import { extractHttpUrl, hostOf, streamTitleOf } from '../service/Stream';
 import { ClubHero } from '../view/ClubHero';
 
 interface McDateGroup {
@@ -132,6 +133,9 @@ export struct FixturesPage {
   @Local pickedDate: string = '';
   @Local detailOpen: boolean = false;
   @Local detailMatch: McMatch | undefined = undefined;
+  @Local streamEditOpen: boolean = false;
+  @Local streamDraft: string = '';
+  @Local streamError: string = '';
   @Local query: string = '';
   @Local searchDraft: string = '';
   private searchTimer: number = -1;
@@ -603,8 +607,101 @@ export struct FixturesPage {
 
   private openDetail(m: McMatch): void {
     this.detailMatch = m;
+    this.streamEditOpen = false;
+    this.streamDraft = '';
+    this.streamError = '';
     this.detailOpen = true;
     this.s.ensureTimelines();
+  }
+
+  private streamOfMatch(m: McMatch): McStreamLink | undefined {
+    return this.s.streamOf(m.id ?? '');
+  }
+
+  private streamOfCurrent(): McStreamLink | undefined {
+    const m = this.detailMatch;
+    return m === undefined ? undefined : this.streamOfMatch(m);
+  }
+
+  private openCurrentStreamEditor(): void {
+    const m = this.detailMatch;
+    if (m !== undefined) {
+      this.openStreamEditor(m);
+    }
+  }
+
+  private watchCurrentStream(): void {
+    const m = this.detailMatch;
+    if (m !== undefined) {
+      this.watchStream(m);
+    }
+  }
+
+  private saveCurrentStream(play: boolean): void {
+    const m = this.detailMatch;
+    if (m !== undefined) {
+      this.saveStream(m, play);
+    }
+  }
+
+  private removeCurrentStream(): void {
+    const m = this.detailMatch;
+    if (m !== undefined) {
+      this.removeStreamLink(m);
+    }
+  }
+
+  private openStreamEditor(m: McMatch): void {
+    const existing = this.streamOfMatch(m);
+    this.streamDraft = existing !== undefined ? existing.url : '';
+    this.streamError = '';
+    this.streamEditOpen = true;
+  }
+
+  private closeSheetsForStream(): void {
+    this.streamEditOpen = false;
+    this.detailOpen = false;
+  }
+
+  private watchStream(m: McMatch): void {
+    const link = this.streamOfMatch(m);
+    if (link !== undefined) {
+      this.closeSheetsForStream();
+      this.s.playStream(link.url, link.title);
+    }
+  }
+
+  private saveStream(m: McMatch, play: boolean): void {
+    const mid = m.id ?? '';
+    if (mid.length === 0) {
+      return;
+    }
+    const clean = extractHttpUrl(this.streamDraft.trim());
+    if (clean.length === 0) {
+      this.streamError = t('请输入 http(s) 开头的直播链接', 'Enter a live-stream link starting with http(s)');
+      return;
+    }
+    const existing = this.streamOfMatch(m);
+    const host = hostOf(clean);
+    const fallbackTitle = host.length > 0 ? host : clean;
+    let title = existing !== undefined && existing.title.length > 0 ? existing.title : fallbackTitle;
+    if (existing === undefined) {
+      title = streamTitleOf(clean);
+    }
+    this.s.setStream(mid, clean, title);
+    this.streamError = '';
+    this.streamEditOpen = false;
+    if (play) {
+      this.detailOpen = false;
+      this.s.playStream(clean, title);
+    }
+  }
+
+  private removeStreamLink(m: McMatch): void {
+    this.s.removeStream(m.id ?? '');
+    this.streamEditOpen = false;
+    this.streamDraft = '';
+    this.streamError = '';
   }
 
   private rail(): boolean {
@@ -1005,6 +1102,138 @@ export struct FixturesPage {
           }
           .width('100%')
           .padding({ left: 4, right: 4 })
+
+          if (this.streamOfCurrent() !== undefined && !this.streamEditOpen) {
+            Row({ space: 8 }) {
+              Row({ space: 6 }) {
+                Text('▶')
+                  .fontSize(12)
+                  .fontColor(Color.White)
+                Text(t('观看直播', 'Watch live'))
+                  .fontSize(13)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(Color.White)
+              }
+              .layoutWeight(1)
+              .height(42)
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .backgroundColor(this.p().accent)
+              .borderRadius(12)
+              .onClick(() => {
+                this.watchCurrentStream();
+              })
+              Text(t('编辑', 'Edit'))
+                .fontSize(11)
+                .fontColor(this.p().accent)
+                .padding({ left: 14, right: 14, top: 11, bottom: 11 })
+                .backgroundColor(this.p().accentSoft)
+                .borderRadius(12)
+                .onClick(() => {
+                  this.openCurrentStreamEditor();
+                })
+            }
+            .width('100%')
+          } else if (!this.streamEditOpen) {
+            Row({ space: 6 }) {
+              Text('📺')
+                .fontSize(13)
+              Text(t('导入直播链接 · 粘贴观看地址', 'Import live stream link · paste a URL'))
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().accent)
+            }
+            .width('100%')
+            .height(42)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .backgroundColor(this.p().accentSoft)
+            .borderRadius(12)
+            .border({ width: 1, color: this.p().accent })
+            .onClick(() => {
+              this.openCurrentStreamEditor();
+            })
+          }
+
+          if (this.streamEditOpen) {
+            Column({ space: 8 }) {
+              Text(t('直播链接', 'Live stream link'))
+                .fontSize(14)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.p().ink)
+                .width('100%')
+              Text(`${teamName(this.detailMatch.home)} vs ${teamName(this.detailMatch.away)}`)
+                .fontSize(12)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.p().inkSoft)
+                .width('100%')
+              TextInput({ text: this.streamDraft, placeholder: t('粘贴直播页链接（http/https）', 'Paste a stream page link (http/https)') })
+                .height(44)
+                .fontSize(12)
+                .maxLength(2000)
+                .backgroundColor(this.p().cardSoft)
+                .onChange((value: string) => {
+                  this.streamDraft = value;
+                  this.streamError = '';
+                })
+              if (this.streamError.length > 0) {
+                Text(this.streamError)
+                  .fontSize(10)
+                  .fontColor('#C0392B')
+                  .width('100%')
+              }
+              Text(t('支持在网页内可播放的公开直播页；需要登录或专用客户端的平台若无法内嵌，可点“浏览器”外跳观看。',
+                'Works for public live pages that play in a browser; if a platform needs an app/login and fails to embed, use the Browser fallback.'))
+                .fontSize(10)
+                .fontColor(this.p().muted)
+                .width('100%')
+              Row({ space: 8 }) {
+                if (this.streamOfCurrent() !== undefined) {
+                  Text(t('移除这个直播链接', 'Remove this stream link'))
+                    .fontSize(11)
+                    .fontColor('#C0392B')
+                    .onClick(() => {
+                      this.removeCurrentStream();
+                    })
+                }
+                Blank()
+                Text(t('取消', 'Cancel'))
+                  .fontSize(12)
+                  .fontColor(this.p().muted)
+                  .padding({ left: 8, right: 8, top: 7, bottom: 7 })
+                  .onClick(() => {
+                    this.streamEditOpen = false;
+                    this.streamError = '';
+                  })
+                if (this.streamOfCurrent() !== undefined) {
+                  Text(t('观看', 'Watch'))
+                    .fontSize(12)
+                    .fontColor(this.p().accent)
+                    .padding({ left: 12, right: 12, top: 7, bottom: 7 })
+                    .backgroundColor(this.p().accentSoft)
+                    .borderRadius(12)
+                    .onClick(() => {
+                      this.saveCurrentStream(true);
+                    })
+                }
+                Text(t('保存', 'Save'))
+                  .fontSize(12)
+                  .fontColor(Color.White)
+                  .padding({ left: 14, right: 14, top: 7, bottom: 7 })
+                  .backgroundColor(this.p().accent)
+                  .borderRadius(12)
+                  .onClick(() => {
+                    this.saveCurrentStream(false);
+                  })
+              }
+              .width('100%')
+            }
+            .width('100%')
+            .padding(12)
+            .backgroundColor(this.s.surface())
+            .borderRadius(14)
+            .border({ width: 1, color: this.s.edgeColor() })
+          }
 
           Text(t('比赛事件', 'Match events'))
             .fontSize(12)
@@ -1414,6 +1643,13 @@ export struct FixturesPage {
   @Monitor('s.pendingMatchId')
   onPendingMatch(): void {
     this.openPending();
+  }
+
+  @Monitor('s.pendingStreamUrl')
+  onPendingStream(): void {
+    if (this.s.pendingStreamUrl.length > 0) {
+      this.closeSheetsForStream();
+    }
   }
 
   aboutToAppear(): void {

@@ -20,6 +20,7 @@ import { syncMatchReminders } from '../service/Reminder';
 import { syncLiveView } from '../service/LiveView';
 import lazy { TeamPicker } from '../view/TeamPicker';
 import { FloatingDock } from '../view/FloatingDock';
+import { StreamImportSheet, StreamPlayerOverlay } from '../view/StreamPanel';
 import { immersiveMaterial } from '../common/Immersive';
 
 @Entry
@@ -52,6 +53,14 @@ struct Index {
   }
 
   onBackPress(): boolean {
+    if (this.s.playingStreamUrl.length > 0) {
+      this.s.stopStream();
+      return true;
+    }
+    if (this.s.pendingStreamUrl.length > 0) {
+      this.s.clearPendingStream();
+      return true;
+    }
     if (this.s.newsReaderOpen) {
       this.s.newsReaderOpen = false;
       return true;
@@ -609,6 +618,14 @@ struct Index {
         .opacity(this.s.overlayDepth > 0 || this.s.newsReaderOpen ? 0 : 1)
         .visibility(this.s.overlayDepth > 0 || this.s.newsReaderOpen ? Visibility.Hidden : Visibility.Visible)
         .animation({ duration: 180, curve: Curve.FastOutSlowIn })
+      }
+
+      if (this.s.ready && this.s.pendingStreamUrl.length > 0 && this.s.playingStreamUrl.length === 0) {
+        StreamImportSheet()
+      }
+
+      if (this.s.playingStreamUrl.length > 0) {
+        StreamPlayerOverlay()
       }
     }
     .width('100%')
