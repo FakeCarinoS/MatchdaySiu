@@ -3,6 +3,7 @@
 [简体中文](README.md) | [English](README_EN.md)
 
 [![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Android](https://img.shields.io/badge/Android-MatchdaySiu--Android-3DDC84?logo=android)](https://github.com/FakeCarinoS/MatchdaySiu-Android)
 [![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
@@ -10,6 +11,10 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 一款原生 HarmonyOS（ArkTS + ArkUI）足球赛程与主队数据中心，移植自同作者的 Rust + egui 桌面版 `rust-app`。内置五大联赛 + 欧冠本赛季完整赛程快照，离线即可查看赛程、积分榜、阵容、球队数据、俱乐部资料与新闻，也可联网刷新 ESPN 实时数据，并将关注球队的赛程导出为 `.ics` 日历。
+
+## 同系列版本
+
+- **Android 版**：[MatchdaySiu-Android](https://github.com/FakeCarinoS/MatchdaySiu-Android) —— 使用 Kotlin + Jetpack Compose 原生实现的独立移植工程，已对齐 HarmonyOS 版主要页面与能力（主页、赛程日历、排名、阵容、主队数据、主队信息、动态、我的与设置中心），支持 Android 8.0+，同样具备内嵌离线快照、ESPN 联网刷新与本地缓存、系统日历提醒、`.ics` 导出及中英双语。
 
 ## 界面预览
 
@@ -27,6 +32,7 @@
 
 ## 目录
 
+- [同系列版本](#同系列版本)
 - [功能特性](#功能特性)
 - [界面适配](#界面适配)
 - [技术架构](#技术架构)

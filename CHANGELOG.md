@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- README（中/英）新增 Android 版本 [MatchdaySiu-Android](https://github.com/FakeCarinoS/MatchdaySiu-Android) 链接、徽章与简介。
+
 ## [0.1.3] - 2026-12-27
 
 ### Fixed
