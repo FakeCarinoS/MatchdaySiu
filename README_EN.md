@@ -3,6 +3,7 @@
 [简体中文](README.md) | [English](README_EN.md)
 
 [![Platform](https://img.shields.io/badge/Platform-HarmonyOS%2026.0.0-orange)](https://github.com/FakeCarinoS/MatchdaySiu)
+[![Android](https://img.shields.io/badge/Android-MatchdaySiu--Android-3DDC84?logo=android)](https://github.com/FakeCarinoS/MatchdaySiu-Android)
 [![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
@@ -10,6 +11,10 @@
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues plus the Champions League, works fully offline, can refresh live data from ESPN, and exports your club's fixtures to an `.ics` calendar.
+
+## Companion Apps
+
+- **Android**: [MatchdaySiu-Android](https://github.com/FakeCarinoS/MatchdaySiu-Android) — an independent native port built with Kotlin + Jetpack Compose that has reached feature parity with the main screens (Home, Fixtures, Standings, Squad, Team Data, Club, News, Profile and Settings). Requires Android 8.0+, and keeps the bundled offline snapshot, ESPN live refresh with local cache, system calendar reminders, `.ics` export and the Chinese / English UI.
 
 ## Screenshots
 
@@ -27,6 +32,7 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 
 ## Table of Contents
 
+- [Companion Apps](#companion-apps)
 - [Features](#features)
 - [Responsive Design](#responsive-design)
 - [Architecture](#architecture)
