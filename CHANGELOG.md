@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-28
+
 ### Added
 
 - 对齐 Android v0.1.4：新增直播链接导入与观看。可从浏览器分享直播页文本到 MatchdaySiu（`ohos.want.action.sendData`）或复制链接粘贴，选择关联比赛后本地保存（`streamLinks`）；比赛详情面板提供「观看直播 / 编辑 / 导入直播链接」，全屏应用内 Web 播放（移动端 UA、混合内容与 DOM 存储，支持跳转系统浏览器），并适配 `haixing4abc.com` 移动端直播页；「我的」页新增「直播链接」管理面板（播放、删除）；支持 `matchdaysiu://stream?url=` 与 `matchdaysiu://tab/<板块>` 深链。
