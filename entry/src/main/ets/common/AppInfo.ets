@@ -1,6 +1,6 @@
 export const APP_NAME: string = 'MatchdaySiu';
-export const APP_VERSION: string = '0.1.4';
-export const APP_BUILD: string = '1014000';
+export const APP_VERSION: string = '0.1.5';
+export const APP_BUILD: string = '1015000';
 export const APP_AUTHOR: string = 'FakeCarinoS';
 export const APP_REPO_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu';
 export const APP_ISSUES_URL: string = 'https://github.com/FakeCarinoS/MatchdaySiu/issues';
