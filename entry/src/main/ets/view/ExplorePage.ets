@@ -1,3 +1,4 @@
+import { BusinessError, pasteboard } from '@kit.BasicServicesKit';
 import { AppStore, store } from '../model/Store';
 import {
   McClubProfile,
@@ -11,7 +12,7 @@ import {
   McTransfer,
 } from '../model/Types';
 import { compLabel, money, posLabel, t } from '../common/I18n';
-import { McPalette, withAlpha } from '../common/Theme';
+import { McPalette, motionCurve, withAlpha } from '../common/Theme';
 import { McChip } from '../common/McChip';
 import { nameKey } from '../model/NameCatalog';
 import {
@@ -23,6 +24,9 @@ import {
 } from '../model/ExploreSearch';
 import { scrollBarState } from '../common/Responsive';
 import { sharePlainText } from '../service/Share';
+import { McLottie } from '../common/LottieView';
+import { McActionButton } from '../common/McActionButton';
+import { confirmFeedback, tapFeedback } from '../common/Haptic';
 
 const TAB_ALL: string = 'all';
 const TAB_PLAYER: string = 'player';
@@ -30,7 +34,7 @@ const TAB_COACH: string = 'coach';
 const TAB_CLUB: string = 'club';
 const TAB_FOLLOW: string = 'follow';
 
-const LEAGUES: string[] = ['', 'laliga', 'epl', 'seriea', 'bundesliga', 'ligue1'];
+const LEAGUES: string[] = ['', 'laliga', 'epl', 'seriea', 'bundesliga', 'ligue1', 'eng2'];
 const POSITIONS: string[] = ['', 'gk', 'df', 'mf', 'fw'];
 const SORTS: string[] = ['value', 'goals', 'age'];
 
@@ -89,6 +93,11 @@ export struct ExplorePage {
   @Local comparePickOpen: boolean = false;
   @Local comparePickQuery: string = '';
   @Local clubTransfersOpen: boolean = false;
+  @Local fuzzyActive: boolean = false;
+  @Local rowMenuOpen: boolean = false;
+  @Local rowMenuKind: string = '';
+  @Local rowMenuId: string = '';
+  @Local playerHeadExpanded: boolean = false;
 
   private playerMap: Map<string, McExplorePlayer> = new Map<string, McExplorePlayer>();
   private coachMap: Map<string, McExploreCoach> = new Map<string, McExploreCoach>();
@@ -97,14 +106,36 @@ export struct ExplorePage {
   private playerTransferMap: Map<string, McTransferHit[]> = new Map<string, McTransferHit[]>();
   private playerTransferNameMap: Map<string, McTransferHit[]> = new Map<string, McTransferHit[]>();
   private clubTransferMap: Map<string, McTransfer[]> = new Map<string, McTransfer[]>();
+  private lastRowLongPressAt: number = 0;
 
   private p(): McPalette {
     return this.s.themePalette();
   }
 
   aboutToAppear(): void {
+    this.restoreExploreState();
     this.reloadData();
     this.consumePending();
+  }
+
+  private restoreExploreState(): void {
+    this.tab = this.s.exploreTab.length > 0 ? this.s.exploreTab : TAB_ALL;
+    this.query = this.s.exploreQuery;
+    this.posFilter = this.s.explorePosFilter;
+    this.subPosFilter = this.s.exploreSubPosFilter;
+    this.leagueFilter = this.s.exploreLeagueFilter;
+    this.playerSort = this.s.explorePlayerSort.length > 0 ? this.s.explorePlayerSort : 'value';
+    this.visibleCount = Math.max(30, this.s.exploreVisibleCount);
+  }
+
+  private persistExploreState(): void {
+    this.s.exploreTab = this.tab;
+    this.s.exploreQuery = this.query;
+    this.s.explorePosFilter = this.posFilter;
+    this.s.exploreSubPosFilter = this.subPosFilter;
+    this.s.exploreLeagueFilter = this.leagueFilter;
+    this.s.explorePlayerSort = this.playerSort;
+    this.s.exploreVisibleCount = this.visibleCount;
   }
 
   @Monitor('s.lang', 's.dataVersion', 's.customNames', 's.homeId')
@@ -285,10 +316,13 @@ export struct ExplorePage {
   }
 
   private applyFilters(): void {
+    this.fuzzyActive = false;
     this.applyFiltersPass(false);
     if (this.query.trim().length > 0 && this.playerResults.length === 0
       && this.coachResults.length === 0 && this.clubResults.length === 0) {
       this.applyFiltersPass(true);
+      this.fuzzyActive = this.playerResults.length > 0 || this.coachResults.length > 0
+        || this.clubResults.length > 0;
     }
   }
 
@@ -385,6 +419,7 @@ export struct ExplorePage {
     }
     this.tab = key;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
@@ -392,12 +427,14 @@ export struct ExplorePage {
     this.tab = key;
     this.query = q;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
   private onQuery(value: string): void {
     this.query = value;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
@@ -405,12 +442,14 @@ export struct ExplorePage {
     this.posFilter = value;
     this.subPosFilter = '';
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
   private setSubPosFilter(value: string): void {
     this.subPosFilter = value;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
@@ -433,17 +472,20 @@ export struct ExplorePage {
   private setLeagueFilter(value: string): void {
     this.leagueFilter = value;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
   private setPlayerSort(value: string): void {
     this.playerSort = value;
     this.visibleCount = 30;
+    this.persistExploreState();
     this.applyFilters();
   }
 
   private loadMore(): void {
     this.visibleCount += 40;
+    this.persistExploreState();
   }
 
   private pagedPlayers(): McExplorePlayer[] {
@@ -468,6 +510,118 @@ export struct ExplorePage {
 
   private hotCoaches(): McExploreCoach[] {
     return this.coaches.slice(0, 3);
+  }
+
+  private hotQueries(): string[] {
+    const out: string[] = [];
+    const players = this.hotPlayers();
+    for (let i = 0; i < players.length && i < 3; i++) {
+      const name = this.s.playerShort(players[i].id, players[i].rawName);
+      if (name.length > 0 && out.indexOf(name) < 0) {
+        out.push(name);
+      }
+    }
+    const clubs = this.hotClubs();
+    for (let i = 0; i < clubs.length && i < 2; i++) {
+      if (clubs[i].name.length > 0 && out.indexOf(clubs[i].name) < 0) {
+        out.push(clubs[i].name);
+      }
+    }
+    const coaches = this.hotCoaches();
+    if (coaches.length > 0 && coaches[0].name.length > 0 && out.indexOf(coaches[0].name) < 0) {
+      out.push(coaches[0].name);
+    }
+    return out.slice(0, 6);
+  }
+
+  private pickSearchTerm(term: string): void {
+    this.query = term;
+    this.visibleCount = 30;
+    this.s.addSearchHistory(term);
+    this.persistExploreState();
+    this.applyFilters();
+  }
+
+  private openRowMenu(kind: string, id: string): void {
+    this.lastRowLongPressAt = Date.now();
+    this.rowMenuKind = kind;
+    this.rowMenuId = id;
+    this.rowMenuOpen = true;
+  }
+
+  private rowClick(kind: string, id: string): void {
+    if (Date.now() - this.lastRowLongPressAt < 450) {
+      return;
+    }
+    this.openEntity(kind, id, false);
+  }
+
+  private closeRowMenu(): void {
+    this.rowMenuOpen = false;
+  }
+
+  private rowMenuEntityName(): string {
+    const id = this.rowMenuId;
+    if (this.rowMenuKind === TAB_PLAYER) {
+      const hit = this.playerMap.get(id);
+      return hit !== undefined ? this.s.playerName(hit.id, hit.rawName) : '';
+    }
+    if (this.rowMenuKind === TAB_COACH) {
+      const hit = this.coachMap.get(id);
+      return hit !== undefined ? this.s.coachName(hit.id, hit.rawName) : '';
+    }
+    const hit = this.clubMap.get(id);
+    return hit !== undefined ? hit.name : '';
+  }
+
+  private rowMenuFollowable(): boolean {
+    if (this.rowMenuKind === TAB_CLUB) {
+      return this.rowMenuId.length > 0 && this.rowMenuId !== this.s.homeId;
+    }
+    return this.rowMenuId.length > 0;
+  }
+
+  private rowMenuFollowed(): boolean {
+    if (this.rowMenuKind === TAB_PLAYER) {
+      return this.s.isFavPlayer(this.rowMenuId);
+    }
+    if (this.rowMenuKind === TAB_COACH) {
+      return this.s.isFavCoach(this.rowMenuId);
+    }
+    return this.s.clubFollowed(this.rowMenuId);
+  }
+
+  private toggleRowMenuFollow(): void {
+    const id = this.rowMenuId;
+    if (this.rowMenuKind === TAB_PLAYER) {
+      this.s.toggleFavPlayer(id);
+    } else if (this.rowMenuKind === TAB_COACH) {
+      this.s.toggleFavCoach(id);
+    } else if (id !== this.s.homeId) {
+      this.s.toggleClubFollow(id);
+    }
+    this.closeRowMenu();
+  }
+
+  private copyRowMenuName(): void {
+    const name = this.rowMenuEntityName();
+    if (name.length > 0) {
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, name);
+      pasteboard.getSystemPasteboard().setData(data).then(() => {
+        this.getUIContext().getPromptAction().showToast({
+          message: t('已复制名字', 'Name copied'),
+        });
+      }).catch((error: BusinessError) => {
+      });
+    }
+    this.closeRowMenu();
+  }
+
+  private shareRowMenu(): void {
+    const kind = this.rowMenuKind;
+    const id = this.rowMenuId;
+    this.closeRowMenu();
+    this.shareEntity(kind, id);
   }
 
   private recentValid(): McExploreRecent[] {
@@ -655,6 +809,11 @@ export struct ExplorePage {
     this.compareOpen = false;
     this.comparePickOpen = false;
     this.clubTransfersOpen = false;
+    this.playerHeadExpanded = false;
+    if (this.query.trim().length > 0) {
+      this.s.addSearchHistory(this.query.trim());
+    }
+    this.persistExploreState();
     this.s.pushRecent(kind, id);
   }
 
@@ -671,6 +830,7 @@ export struct ExplorePage {
         this.compareOpen = false;
         this.comparePickOpen = false;
         this.clubTransfersOpen = false;
+        this.playerHeadExpanded = false;
       }
       return;
     }
@@ -1238,6 +1398,35 @@ export struct ExplorePage {
     return 0;
   }
 
+  private followTitle(kind: string): string {
+    if (kind === TAB_PLAYER) {
+      return t('关注的球员', 'Followed players');
+    }
+    if (kind === TAB_COACH) {
+      return t('关注的教练', 'Followed coaches');
+    }
+    return t('关注的俱乐部', 'Followed clubs');
+  }
+
+  private followCount(kind: string): number {
+    if (kind === TAB_PLAYER) {
+      return this.favPlayerList().length;
+    }
+    if (kind === TAB_COACH) {
+      return this.favCoachList().length;
+    }
+    return this.followedClubs().length;
+  }
+
+  @Builder
+  followHead(kind: string) {
+    Text(`${this.followTitle(kind)} · ${this.followCount(kind)}`)
+      .fontSize(14)
+      .fontWeight(FontWeight.Bold)
+      .fontColor(this.p().ink)
+      .width('100%')
+  }
+
   @Builder
   allResultHead(kind: string) {
     Row({ space: 8 }) {
@@ -1362,8 +1551,12 @@ export struct ExplorePage {
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      confirmFeedback();
+      this.openRowMenu(TAB_PLAYER, item.id);
+    }))
     .onClick(() => {
-      this.openEntity(TAB_PLAYER, item.id, false);
+      this.rowClick(TAB_PLAYER, item.id);
     })
   }
 
@@ -1405,8 +1598,12 @@ export struct ExplorePage {
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      confirmFeedback();
+      this.openRowMenu(TAB_COACH, item.id);
+    }))
     .onClick(() => {
-      this.openEntity(TAB_COACH, item.id, false);
+      this.rowClick(TAB_COACH, item.id);
     })
   }
 
@@ -1463,8 +1660,12 @@ export struct ExplorePage {
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+    .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction((event: GestureEvent) => {
+      confirmFeedback();
+      this.openRowMenu(TAB_CLUB, item.id);
+    }))
     .onClick(() => {
-      this.openEntity(TAB_CLUB, item.id, false);
+      this.rowClick(TAB_CLUB, item.id);
     })
   }
 
@@ -1524,6 +1725,11 @@ export struct ExplorePage {
           .fontSize(16)
           .fontColor(this.p().muted)
           .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+          .constraintSize({ minWidth: 32, minHeight: 32 })
+          .textAlign(TextAlign.Center)
+          .accessibilityGroup(true)
+          .accessibilityText(t('清除搜索', 'Clear search'))
+          .accessibilityLevel('yes')
           .onClick(() => {
             this.onQuery('');
           })
@@ -1535,6 +1741,137 @@ export struct ExplorePage {
     .backgroundColor(this.s.surface())
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  searchHints() {
+    if (this.s.searchHistory.length > 0 || (this.tab !== TAB_ALL && this.hotQueries().length > 0)) {
+      Column({ space: 6 }) {
+        if (this.s.searchHistory.length > 0) {
+          Row({ space: 8 }) {
+            Text(t('最近搜索', 'Recent searches'))
+              .fontSize(11)
+              .fontColor(this.p().muted)
+              .layoutWeight(1)
+            Text(t('清空', 'Clear'))
+              .fontSize(11)
+              .fontColor(this.p().accent)
+              .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+              .onClick(() => {
+                this.s.clearSearchHistory();
+              })
+          }
+          .width('100%')
+          Scroll() {
+            Row({ space: 6 }) {
+              ForEach(this.s.searchHistory, (term: string) => {
+                McChip({
+                  label: term,
+                  compactMode: true,
+                  onTap: () => {
+                    this.pickSearchTerm(term);
+                  },
+                })
+              }, (term: string) => `hist-${term}`)
+            }
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .width('100%')
+        }
+        if (this.tab !== TAB_ALL && this.hotQueries().length > 0) {
+          Text(t('热门搜索', 'Popular'))
+            .fontSize(11)
+            .fontColor(this.p().muted)
+            .width('100%')
+          Scroll() {
+            Row({ space: 6 }) {
+              ForEach(this.hotQueries(), (term: string) => {
+                McChip({
+                  label: term,
+                  compactMode: true,
+                  onTap: () => {
+                    this.pickSearchTerm(term);
+                  },
+                })
+              }, (term: string) => `hot-${term}`)
+            }
+          }
+          .scrollable(ScrollDirection.Horizontal)
+          .scrollBar(BarState.Off)
+          .width('100%')
+        }
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
+  rowMenuAction(label: string, onTap: () => void) {
+    Text(label)
+      .fontSize(13)
+      .fontWeight(FontWeight.Medium)
+      .fontColor(this.p().ink)
+      .width('100%')
+      .height(46)
+      .textAlign(TextAlign.Center)
+      .backgroundColor(this.s.surface())
+      .borderRadius(14)
+      .border({ width: 1, color: this.s.edgeColor() })
+      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
+      .accessibilityGroup(true)
+      .accessibilityText(label)
+      .accessibilityLevel('yes')
+      .onClick(() => {
+        tapFeedback();
+        onTap();
+      })
+  }
+
+  @Builder
+  rowMenuOverlay() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(withAlpha('#04170F', 0.34))
+        .onClick(() => {
+          this.closeRowMenu();
+        })
+      Column({ space: 8 }) {
+        Text(this.rowMenuEntityName())
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.p().ink)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .width('100%')
+        if (this.rowMenuFollowable()) {
+          this.rowMenuAction(this.rowMenuFollowed() ? t('取消关注', 'Unfollow') : t('关注', 'Follow'), () => {
+            this.toggleRowMenuFollow();
+          })
+        }
+        this.rowMenuAction(t('复制名字', 'Copy name'), () => {
+          this.copyRowMenuName();
+        })
+        this.rowMenuAction(t('分享', 'Share'), () => {
+          this.shareRowMenu();
+        })
+        this.rowMenuAction(t('取消', 'Cancel'), () => {
+          this.closeRowMenu();
+        })
+      }
+      .width('100%')
+      .padding({ left: 16, right: 16, top: 14, bottom: 18 + this.s.contentBottom })
+      .backgroundColor(this.p().bg)
+      .borderRadius({ topLeft: 22, topRight: 22 })
+      .border({ width: { top: 1 }, color: this.s.edgeColor() })
+      .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.FastOutSlowIn })
+        .combine(TransitionEffect.translate({ y: 24 })
+          .animation({ duration: 220, curve: Curve.FastOutSlowIn })))
+    }
+    .width('100%')
+    .height('100%')
   }
 
   @Builder
@@ -1779,6 +2116,7 @@ export struct ExplorePage {
   allResults() {
     if (this.playerResults.length === 0 && this.coachResults.length === 0 && this.clubResults.length === 0) {
       Column({ space: 8 }) {
+        McLottie({ lottiePath: 'lottie/bouncing_ball.json', lottieSize: 56 })
         Text(t('没有找到匹配的球员、教练或俱乐部', 'No matching players, coaches or clubs'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
@@ -2030,16 +2368,17 @@ export struct ExplorePage {
 
   @Builder
   followList() {
-    if (this.favPlayerList().length === 0 && this.favCoachList().length === 0) {
-      Text(t('还没有收藏球员或教练，在详情页点「关注」即可收藏', 'No saved players or coaches yet. Tap Follow in a profile to save'))
+    if (this.favPlayerList().length === 0 && this.favCoachList().length === 0
+      && this.followedClubs().length === 0) {
+      Text(t('还没有收藏球员、教练或俱乐部，在详情页点「关注」即可收藏',
+        'No saved players, coaches or clubs yet. Tap Follow in a profile to save'))
         .fontSize(10.5)
         .fontColor(this.p().muted)
         .width('100%')
         .padding({ top: 4, bottom: 4 })
     }
     if (this.favPlayerList().length > 0) {
-      this.sectionHead(`${t('关注的球员', 'Followed players')} · ${this.favPlayerList().length}`, '', () => {
-      })
+      this.followHead(TAB_PLAYER)
       Column({ space: 6 }) {
         ForEach(this.favPlayerList(), (item: McExplorePlayer) => {
           this.playerRow(item)
@@ -2048,8 +2387,7 @@ export struct ExplorePage {
       .width('100%')
     }
     if (this.favCoachList().length > 0) {
-      this.sectionHead(`${t('关注的教练', 'Followed coaches')} · ${this.favCoachList().length}`, '', () => {
-      })
+      this.followHead(TAB_COACH)
       Column({ space: 6 }) {
         ForEach(this.favCoachList(), (item: McExploreCoach) => {
           this.coachRow(item)
@@ -2058,8 +2396,7 @@ export struct ExplorePage {
       .width('100%')
     }
     if (this.followedClubs().length > 0) {
-      this.sectionHead(`${t('关注的俱乐部', 'Followed clubs')} · ${this.followedClubs().length}`, '', () => {
-      })
+      this.followHead(TAB_CLUB)
       Column({ space: 6 }) {
         ForEach(this.followedClubs(), (item: McExploreClub) => {
           this.clubRow(item)
@@ -2067,22 +2404,6 @@ export struct ExplorePage {
       }
       .width('100%')
     }
-  }
-
-  @Builder
-  actionButton(label: string, active: boolean, onTap: () => void) {
-    Text(label)
-      .fontSize(11.5)
-      .fontWeight(FontWeight.Medium)
-      .fontColor(active ? Color.White : this.p().inkSoft)
-      .padding({ left: 12, right: 12, top: 8, bottom: 8 })
-      .backgroundColor(active ? this.p().accent : this.p().chip)
-      .borderRadius(14)
-      .border({ width: 1, color: active ? withAlpha('#FFFFFF', 0.3) : this.s.edgeColor() })
-      .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.94 })
-      .onClick(() => {
-        onTap();
-      })
   }
 
   @Builder
@@ -2145,6 +2466,11 @@ export struct ExplorePage {
         .fontSize(20)
         .fontColor(this.p().muted)
         .padding({ left: 8, right: 8, top: 2, bottom: 6 })
+        .constraintSize({ minWidth: 36, minHeight: 36 })
+        .textAlign(TextAlign.Center)
+        .accessibilityGroup(true)
+        .accessibilityText(t('关闭详情', 'Close details'))
+        .accessibilityLevel('yes')
         .onClick(() => {
           this.closeDetail();
         })
@@ -2258,6 +2584,38 @@ export struct ExplorePage {
         .alignItems(HorizontalAlign.End)
       }
       .width('100%')
+      .onClick(() => {
+        this.getUIContext().animateTo({ duration: 200, curve: motionCurve() }, () => {
+          this.playerHeadExpanded = !this.playerHeadExpanded;
+        });
+      })
+
+      if (this.playerHeadExpanded) {
+        Column({ space: 6 }) {
+          Row({ space: 12 }) {
+            Text(item.value > 0 ? money(item.value) : '—')
+              .fontSize(14)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.p().accent)
+            if (item.hasSeason) {
+              Text(`${item.goals} ${t('球', 'G')} · ${item.assists} ${t('助', 'A')}`)
+                .fontSize(11)
+                .fontColor(this.p().inkSoft)
+            }
+            Text(t('再点一下收起', 'Tap to collapse'))
+              .fontSize(11)
+              .fontColor(this.p().muted)
+          }
+          .width('100%')
+        }
+        .width('100%')
+        .padding(10)
+        .backgroundColor(this.s.surfaceSoft())
+        .borderRadius(12)
+        .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.FastOutSlowIn })
+          .combine(TransitionEffect.translate({ y: -6 })
+            .animation({ duration: 220, curve: motionCurve() })))
+      }
 
       if (item.hasSeason) {
         Row({ space: 6 }) {
@@ -2303,18 +2661,33 @@ export struct ExplorePage {
       }
 
       Row({ space: 8 }) {
-        this.actionButton(this.s.isFavPlayer(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
-          this.s.isFavPlayer(item.id), () => {
+        McActionButton({
+          label: this.s.isFavPlayer(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
+          active: this.s.isFavPlayer(item.id),
+          onTap: () => {
             this.s.toggleFavPlayer(item.id);
-          })
-        this.actionButton(t('改叫法', 'Rename'), false, () => {
-          this.startRename();
+          },
         })
-        this.actionButton(t('对比', 'Compare'), false, () => {
-          this.openCompare(item.id);
+        McActionButton({
+          label: t('改叫法', 'Rename'),
+          active: false,
+          onTap: () => {
+            this.startRename();
+          },
         })
-        this.actionButton(t('分享', 'Share'), false, () => {
-          this.shareEntity(TAB_PLAYER, item.id);
+        McActionButton({
+          label: t('对比', 'Compare'),
+          active: false,
+          onTap: () => {
+            this.openCompare(item.id);
+          },
+        })
+        McActionButton({
+          label: t('分享', 'Share'),
+          active: false,
+          onTap: () => {
+            this.shareEntity(TAB_PLAYER, item.id);
+          },
         })
       }
       .width('100%')
@@ -2473,12 +2846,19 @@ export struct ExplorePage {
       }
 
       Row({ space: 8 }) {
-        this.actionButton(this.s.isFavCoach(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
-          this.s.isFavCoach(item.id), () => {
+        McActionButton({
+          label: this.s.isFavCoach(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
+          active: this.s.isFavCoach(item.id),
+          onTap: () => {
             this.s.toggleFavCoach(item.id);
-          })
-        this.actionButton(t('分享', 'Share'), false, () => {
-          this.shareEntity(TAB_COACH, item.id);
+          },
+        })
+        McActionButton({
+          label: t('分享', 'Share'),
+          active: false,
+          onTap: () => {
+            this.shareEntity(TAB_COACH, item.id);
+          },
         })
       }
       .width('100%')
@@ -2754,16 +3134,27 @@ export struct ExplorePage {
 
       Row({ space: 8 }) {
         if (item.id === this.s.homeId) {
-          this.actionButton(t('我的主队', 'Your club'), true, () => {
+          McActionButton({
+            label: t('我的主队', 'Your club'),
+            active: true,
+            onTap: () => {
+            },
           })
         } else {
-          this.actionButton(this.s.clubFollowed(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
-            this.s.clubFollowed(item.id), () => {
+          McActionButton({
+            label: this.s.clubFollowed(item.id) ? t('已关注', 'Following') : t('关注', 'Follow'),
+            active: this.s.clubFollowed(item.id),
+            onTap: () => {
               this.s.toggleClubFollow(item.id);
-            })
+            },
+          })
         }
-        this.actionButton(t('分享', 'Share'), false, () => {
-          this.shareEntity(TAB_CLUB, item.id);
+        McActionButton({
+          label: t('分享', 'Share'),
+          active: false,
+          onTap: () => {
+            this.shareEntity(TAB_CLUB, item.id);
+          },
         })
       }
       .width('100%')
@@ -3140,6 +3531,11 @@ export struct ExplorePage {
           .fontSize(20)
           .fontColor(this.p().muted)
           .padding({ left: 8, right: 8, top: 2, bottom: 6 })
+          .constraintSize({ minWidth: 36, minHeight: 36 })
+          .textAlign(TextAlign.Center)
+          .accessibilityGroup(true)
+          .accessibilityText(t('关闭详情', 'Close details'))
+          .accessibilityLevel('yes')
           .onClick(() => {
             this.closeDetail();
           })
@@ -3168,23 +3564,39 @@ export struct ExplorePage {
               this.comparePicker()
             } else if (this.compareOther() !== undefined) {
               Row({ space: 8 }) {
-                this.actionButton(t('换人', 'Change'), false, () => {
-                  this.comparePickQuery = '';
-                  this.comparePickOpen = true;
+                McActionButton({
+                  label: t('换人', 'Change'),
+                  active: false,
+                  onTap: () => {
+                    this.comparePickQuery = '';
+                    this.comparePickOpen = true;
+                  },
                 })
-                this.actionButton(t('交换', 'Swap'), false, () => {
-                  this.swapCompare();
+                McActionButton({
+                  label: t('交换', 'Swap'),
+                  active: false,
+                  onTap: () => {
+                    this.swapCompare();
+                  },
                 })
-                this.actionButton(t('分享对比', 'Share'), false, () => {
-                  this.shareCompare();
+                McActionButton({
+                  label: t('分享对比', 'Share'),
+                  active: false,
+                  onTap: () => {
+                    this.shareCompare();
+                  },
                 })
               }
               .width('100%')
               this.compareStats()
             } else {
-              this.actionButton(t('选择对比球员', 'Pick a player'), true, () => {
-                this.comparePickQuery = '';
-                this.comparePickOpen = true;
+              McActionButton({
+                label: t('选择对比球员', 'Pick a player'),
+                active: true,
+                onTap: () => {
+                  this.comparePickQuery = '';
+                  this.comparePickOpen = true;
+                },
               })
             }
           }
@@ -3236,56 +3648,75 @@ export struct ExplorePage {
   }
 
   build() {
-    Scroll() {
-      Column({ space: 10 }) {
-        Column({ space: 3 }) {
-          Text(t('探索', 'Explore'))
-            .fontSize(22)
-            .fontWeight(FontWeight.Bold)
-            .fontColor(this.p().ink)
-          Text(this.totalLine())
-            .fontSize(10)
-            .fontColor(this.p().muted)
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
+    Stack({ alignContent: Alignment.Bottom }) {
+      Scroll() {
+        Column({ space: 10 }) {
+          Column({ space: 3 }) {
+            Text(t('探索', 'Explore'))
+              .fontSize(22)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.p().ink)
+            Text(this.totalLine())
+              .fontSize(10)
+              .fontColor(this.p().muted)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+          }
+          .alignItems(HorizontalAlign.Start)
+          .width('100%')
+
+          this.searchBox()
+          this.tabRow()
+
+          if (this.query.length === 0 && this.tab !== TAB_FOLLOW) {
+            this.searchHints()
+          }
+          if (this.fuzzyActive && this.tab !== TAB_FOLLOW && this.query.trim().length > 0) {
+            Text(t('已按模糊匹配显示', 'Showing fuzzy matches'))
+              .fontSize(11)
+              .fontColor(this.p().accent)
+              .width('100%')
+              .padding({ left: 2, right: 2 })
+          }
+
+          if (this.tab === TAB_PLAYER) {
+            this.playerFilters()
+            this.leagueChips()
+            this.playerList()
+          } else if (this.tab === TAB_CLUB) {
+            this.leagueChips()
+            this.clubList()
+          } else if (this.tab === TAB_COACH) {
+            this.leagueChips()
+            this.coachList()
+          } else if (this.tab === TAB_FOLLOW) {
+            this.followList()
+          } else if (this.query.trim().length > 0) {
+            this.allResults()
+          } else {
+            this.discovery()
+          }
+          Blank().height(16)
         }
-        .alignItems(HorizontalAlign.Start)
         .width('100%')
-
-        this.searchBox()
-        this.tabRow()
-
-        if (this.tab === TAB_PLAYER) {
-          this.playerFilters()
-          this.leagueChips()
-          this.playerList()
-        } else if (this.tab === TAB_CLUB) {
-          this.leagueChips()
-          this.clubList()
-        } else if (this.tab === TAB_COACH) {
-          this.leagueChips()
-          this.coachList()
-        } else if (this.tab === TAB_FOLLOW) {
-          this.followList()
-        } else if (this.query.trim().length > 0) {
-          this.allResults()
-        } else {
-          this.discovery()
+        .padding({ left: 16, right: 16, top: 12 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
+      }
+      .scrollBar(scrollBarState(this.s.layout))
+      .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
+        if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
+          this.s.noteScrollStart();
         }
-        Blank().height(16)
-      }
+      })
+      .onScrollStop(() => {
+        this.s.noteScrollStop();
+      })
       .width('100%')
-      .padding({ left: 16, right: 16, top: 12 + this.s.contentTop, bottom: 12 + this.s.contentBottom })
-    }
-    .scrollBar(scrollBarState(this.s.layout))
-    .onDidScroll((xOffset: number, yOffset: number, state: ScrollState) => {
-      if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
-        this.s.noteScrollStart();
+      .height('100%')
+
+      if (this.rowMenuOpen) {
+        this.rowMenuOverlay()
       }
-    })
-    .onScrollStop(() => {
-      this.s.noteScrollStop();
-    })
+    }
     .width('100%')
     .height('100%')
     .bindSheet($$this.detailOpen, this.detailSheet(), {

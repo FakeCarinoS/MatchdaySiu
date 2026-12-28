@@ -53,8 +53,8 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 | Module | Description |
 |---|---|
 | Home | Club overview, next match, recent results, league position, top scorers, squad and shortcut cards; home cards and bottom navigation are customizable |
-| Fixtures | 1,896 matches across the top five leagues and the Champions League; list and month calendar views; filters by competition, status and home team; date selection on the calendar filters the list; tap a match for score, venue and a full event timeline sheet |
-| Standings | Full tables for LaLiga, Premier League, Bundesliga, Serie A, Ligue 1 and Champions League; home team row highlighted; Champions League / Europa League / relegation zones marked |
+| Fixtures | 2,448 matches across the top five leagues, the EFL Championship and the Champions League; list and month calendar views; filters by competition, status and home team; date selection on the calendar filters the list; tap a match for score, venue and a full event timeline sheet |
+| Standings | Full tables for LaLiga, Premier League, Bundesliga, Serie A, Ligue 1, EFL Championship and Champions League; home team row highlighted; Champions League / Europa League / promotion play-off / relegation zones marked |
 | Squad | Pitch formation map for the regular XI and the last match XI (drawn from original coordinates), player profiles and bench |
 | Team Data | Domestic and Champions League record cards, goals for/against per game vs. league average, top three for goals / assists / cards / market value, total squad value, transfers in and out |
 | Club | Club profile (full name, city, stadium capacity, coach, squad size, total value, website, primary colour) and trophy room |
@@ -159,7 +159,7 @@ The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provide
 
 ## Data Notes
 
-- **Bundled snapshot**: `rawfile/data` is a 2026/27 season snapshot generated on 2026-12-24 (UTC+8), with 1,896 matches (850 finished, 1,046 upcoming) covering LaLiga, Premier League, Bundesliga, Serie A, Ligue 1 and the Champions League.
+- **Bundled snapshot**: `rawfile/data` is a 2026/27 season snapshot generated on 2026-12-28 (UTC+8), with 2,448 matches (1,126 finished, 1,322 upcoming) covering LaLiga, Premier League, Bundesliga, Serie A, Ligue 1, EFL Championship and the Champions League.
 - **Sources**: both the snapshot and the live endpoints come from ESPN's public pages / APIs; this app is not affiliated with ESPN, any club or any league.
 - **Live cache**: live data is stored in the app sandbox at `filesDir/live.json` and never written back to the bundled snapshot; reset defaults or clear app data to reset.
 - **Known limitations**: Football-Data.org and TheSportsDB sources are not integrated yet; Champions League ties without a determined pairing are not included.

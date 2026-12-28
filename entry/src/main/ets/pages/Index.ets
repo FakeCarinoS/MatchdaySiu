@@ -23,6 +23,8 @@ import lazy { TeamPicker } from '../view/TeamPicker';
 import { FloatingDock } from '../view/FloatingDock';
 import { StreamImportSheet, StreamPlayerOverlay } from '../view/StreamPanel';
 import { immersiveMaterial } from '../common/Immersive';
+import { SpinKit, SpinType } from '@pura/spinkit';
+import { ConfettiOverlay } from '../common/ConfettiOverlay';
 
 @Entry
 @ComponentV2
@@ -582,7 +584,7 @@ struct Index {
                   this.startInit();
                 });
             } else {
-              LoadingProgress().width(40).height(40).color(this.p().accent);
+              SpinKit({ spinType: SpinType.spinB, spinSize: 34, spinColor: this.p().accent })
               Text(t('正在加载内嵌数据…', 'Loading bundled data…'))
                 .fontSize(12)
                 .fontColor(this.p().muted);
@@ -634,6 +636,10 @@ struct Index {
 
       if (this.s.playingStreamUrl.length > 0) {
         StreamPlayerOverlay()
+      }
+
+      if (this.s.celebration > 0) {
+        ConfettiOverlay({ trigger: this.s.celebration })
       }
     }
     .width('100%')

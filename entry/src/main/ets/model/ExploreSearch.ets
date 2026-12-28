@@ -453,6 +453,7 @@ const LEAGUE_WORDS: McLeagueEntry[] = [
   { key: 'bundesliga', text: '德甲 Bundesliga' },
   { key: 'seriea', text: '意甲 Serie A' },
   { key: 'ligue1', text: '法甲 Ligue 1' },
+  { key: 'eng2', text: '英冠 Championship EFL Championship' },
   { key: 'ucl', text: '欧冠 Champions League' }
 ];
 

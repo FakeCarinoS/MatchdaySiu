@@ -13,6 +13,7 @@ const LEAGUES: ProviderLeague[] = [
   { key: 'bundesliga', slug: 'ger.1' },
   { key: 'seriea', slug: 'ita.1' },
   { key: 'ligue1', slug: 'fra.1' },
+  { key: 'eng2', slug: 'eng.2' },
   { key: 'ucl', slug: 'uefa.champions' },
 ];
 

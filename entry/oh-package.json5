@@ -5,6 +5,9 @@
   "main": "",
   "author": "FakeCarinoS",
   "license": "Apache-2.0",
-  "dependencies": {}
+  "dependencies": {
+    "@ohos/lottie": "^2.0.38",
+    "@pura/spinkit": "^1.0.6"
+  }
 }
 

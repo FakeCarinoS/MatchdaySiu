@@ -2,13 +2,13 @@
 
 ## 内嵌快照
 
-`entry/src/main/resources/rawfile/data/` 为 2026/27 赛季数据快照，生成于 2026-12-24（UTC+8）。
+`entry/src/main/resources/rawfile/data/` 为 2026/27 赛季数据快照，生成于 2026-12-28（UTC+8）。
 
 | 文件 | 内容 |
 |---|---|
 | `meta.json` | 赛季、赛事配置、主队列表、月度索引、数量统计 |
 | `matches/YYYY-MM.json` | 按月分片的比赛赛程（2026-08 至 2027-05，共 10 个文件） |
-| `standings.json` | 六项赛事积分榜 |
+| `standings.json` | 七项赛事积分榜（含英冠 `eng2`） |
 | `squads.json` | 各队阵容、常规首发、上一场首发与阵型坐标 |
 | `club_info.json` | 俱乐部资料与荣誉室 |
 | `team_stats.json` | 球队战绩卡、场均数据、榜单与总身价 |
@@ -22,8 +22,8 @@
 
 资源目录：
 
-- `rawfile/logos/`、`rawfile/logos_small/`：111 支球队队徽（大 / 小两套）。
-- `rawfile/leagues/`：12 张联赛标志（6 项赛事各含浅色 / 深色版）。
+- `rawfile/logos/`、`rawfile/logos_small/`：120 支球队队徽（大 / 小两套，含英冠 24 队）。
+- `rawfile/leagues/`：14 张联赛标志（7 项赛事各含浅色 / 深色版）。
 
 ## 数据来源与字段
 
@@ -36,10 +36,12 @@
 
 当前仓库只包含数据快照，不附带抓取 / 生成脚本。更新数据时：
 
-1. 从 ESPN 公开接口抓取本赛季五大联赛与欧冠赛程、积分榜、阵容、球队数据与新闻。
+1. 从 ESPN 公开接口抓取本赛季五大联赛、英冠与欧冠赛程、积分榜、阵容、球队数据与新闻。
 2. 按 `model/Types.ets` 中的 interface 字段结构生成对应 JSON，并保持文件名与按月分片规则不变。
 3. 更新 `meta.json` 中的赛季、生成时间、月度索引与 `counts`。
-4. 重新运行 `devecocli build` 并覆盖安装验证。
+4. 英冠（ESPN `eng.2`）可通过 `python scripts/fetch_eng2.py` 增量抓取并合并到现有快照（积分榜、赛程、阵容、球员/球队基础资料、队徽、比赛事件时间线；结合 FC26 评分数据补齐头像/惯用脚、估算身价并生成转入/转出记录）。
+5. 中文名可通过 `python scripts/zh_names_tool.py translate` 与 `merge` 补全（未覆盖时界面回退英文名）。
+6. 重新运行 `devecocli build` 并覆盖安装验证。
 
 ## 联网缓存
 

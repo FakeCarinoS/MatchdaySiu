@@ -1,6 +1,15 @@
 import { AppStore, store } from '../model/Store';
 import { HOME_CARDS } from '../model/StoreConfig';
-import { McLeader, McMatch, McPlayer, McStandingRow } from '../model/Types';
+import {
+  McExploreClub,
+  McExploreCoach,
+  McExplorePlayer,
+  McLeader,
+  McMatch,
+  McPlayer,
+  McStandingRow,
+} from '../model/Types';
+import { McChip } from '../common/McChip';
 import { McPalette, withAlpha } from '../common/Theme';
 import { compLabel, moduleLabel, t, weekLabel } from '../common/I18n';
 import { moduleIcon } from '../common/Icons';
@@ -31,6 +40,58 @@ export struct HomePage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private followPlayers(): McExplorePlayer[] {
+    const all = this.s.explorePlayers();
+    const out: McExplorePlayer[] = [];
+    for (let i = 0; i < this.s.favPlayers.length; i++) {
+      const id = this.s.favPlayers[i];
+      for (let j = 0; j < all.length; j++) {
+        if (all[j].id === id) {
+          out.push(all[j]);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  private followCoaches(): McExploreCoach[] {
+    const all = this.s.exploreCoaches();
+    const out: McExploreCoach[] = [];
+    for (let i = 0; i < this.s.favCoaches.length; i++) {
+      const id = this.s.favCoaches[i];
+      for (let j = 0; j < all.length; j++) {
+        if (all[j].id === id) {
+          out.push(all[j]);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  private followClubs(): McExploreClub[] {
+    const all = this.s.exploreClubs();
+    const ids = this.s.followList();
+    const out: McExploreClub[] = [];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      for (let j = 0; j < all.length; j++) {
+        if (all[j].id === id) {
+          out.push(all[j]);
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
+  private openFollowEntity(kind: string, id: string): void {
+    this.s.pendingExploreKind = kind;
+    this.s.pendingExploreId = id;
+    this.s.module = 'explore';
   }
 
   private async exportIcs(): Promise<void> {
@@ -733,6 +794,78 @@ export struct HomePage {
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
+  @Builder
+  followStrip() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text(t('我的关注', 'Following'))
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.p().ink)
+          .layoutWeight(1)
+        Text(t('探索', 'Explore'))
+          .fontSize(11)
+          .fontColor(this.p().accent)
+          .padding({ left: 6, right: 6, top: 4, bottom: 4 })
+          .accessibilityGroup(true)
+          .accessibilityText(t('查看探索关注', 'Open Explore follows'))
+          .accessibilityLevel('yes')
+          .onClick(() => {
+            this.s.exploreTab = 'follow';
+            this.s.module = 'explore';
+          })
+      }
+      .width('100%')
+
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.followPlayers().slice(0, 9), (item: McExplorePlayer) => {
+          Row() {
+            McChip({
+              label: `${t('球员', 'Player')} · ${this.s.playerName(item.id, item.rawName)}`,
+              compactMode: true,
+              onTap: () => {
+                this.openFollowEntity('player', item.id);
+              },
+            })
+          }
+          .margin({ right: 6, bottom: 6 })
+        }, (item: McExplorePlayer) => `hf-p-${item.id}`)
+        ForEach(this.followCoaches().slice(0, Math.max(0, 9 - this.followPlayers().length)), (item: McExploreCoach) => {
+          Row() {
+            McChip({
+              label: `${t('教练', 'Coach')} · ${this.s.coachName(item.id, item.rawName)}`,
+              compactMode: true,
+              onTap: () => {
+                this.openFollowEntity('coach', item.id);
+              },
+            })
+          }
+          .margin({ right: 6, bottom: 6 })
+        }, (item: McExploreCoach) => `hf-c-${item.id}`)
+        ForEach(this.followClubs().slice(0, Math.max(0, 9 - this.followPlayers().length - this.followCoaches().length)), (item: McExploreClub) => {
+          Row() {
+            McChip({
+              label: `${t('俱乐部', 'Club')} · ${item.name}`,
+              compactMode: true,
+              onTap: () => {
+                this.openFollowEntity('club', item.id);
+              },
+            })
+          }
+          .margin({ right: 6, bottom: 6 })
+        }, (item: McExploreClub) => `hf-cl-${item.id}`)
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(12)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(16)
+    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
   build() {
     Scroll() {
       Column({ space: 10 }) {
@@ -743,6 +876,10 @@ export struct HomePage {
           .layoutWeight(1)
         }
         .width('100%')
+
+        if (this.s.favPlayers.length > 0 || this.s.favCoaches.length > 0 || this.s.followList().length > 0) {
+          this.followStrip()
+        }
 
         Text(this.s.dataStampText())
           .fontSize(9)

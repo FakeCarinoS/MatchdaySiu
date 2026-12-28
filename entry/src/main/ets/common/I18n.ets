@@ -92,6 +92,9 @@ export function compLabel(key: string): string {
   if (key === 'ligue1') {
     return t('法甲', 'Ligue 1');
   }
+  if (key === 'eng2') {
+    return t('英冠', 'Championship');
+  }
   if (key === 'ucl') {
     return t('欧冠', 'Champions League');
   }

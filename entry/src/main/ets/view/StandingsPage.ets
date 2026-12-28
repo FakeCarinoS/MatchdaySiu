@@ -63,6 +63,10 @@ export struct StandingsPage {
     return this.comp === 'ucl';
   }
 
+  private isChampionship(): boolean {
+    return this.comp === 'eng2';
+  }
+
   private total(): number {
     return this.s.standings(this.comp).length;
   }
@@ -78,6 +82,18 @@ export struct StandingsPage {
       return '#C0392B';
     }
     const n = this.total();
+    if (this.isChampionship()) {
+      if (rank <= 2) {
+        return this.p().accent;
+      }
+      if (rank <= 6) {
+        return '#2D7DD2';
+      }
+      if (n >= 18 && rank > n - 3) {
+        return '#C0392B';
+      }
+      return withAlpha(this.p().ink, 0.35);
+    }
     if (rank <= 4) {
       return this.p().accent;
     }
@@ -97,6 +113,19 @@ export struct StandingsPage {
   }
 
   private showZones(): void {
+    if (this.isChampionship()) {
+      this.getUIContext().showAlertDialog({
+        title: t('分区说明', 'Zone legend'),
+        message: t('1-2 名：直接升级\n3-6 名：升级附加赛\n22-24 名：降级',
+          '1-2: automatic promotion\n3-6: promotion play-offs\n22-24: relegation'),
+        confirm: {
+          value: t('知道了', 'Got it'),
+          action: () => {
+          },
+        },
+      });
+      return;
+    }
     this.getUIContext().showAlertDialog({
       title: t('分区说明', 'Zone legend'),
       message: t('1-4 名：欧冠正赛\n5 名：欧联杯\n6 名：欧会杯资格赛\n倒数第 3 名：保级附加赛\n最后两名：直接降级',

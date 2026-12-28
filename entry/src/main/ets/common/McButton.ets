@@ -1,5 +1,6 @@
 import { AppStore, store } from '../model/Store';
 import { McPalette, palette, withAlpha } from './Theme';
+import { tapFeedback } from './Haptic';
 
 @ComponentV2
 export struct McButton {
@@ -71,8 +72,12 @@ export struct McButton {
         this.pressed = false;
       }
     })
+    .accessibilityGroup(true)
+    .accessibilityText(this.label)
+    .accessibilityLevel('yes')
     .onClick(() => {
       if (this.btnEnabled) {
+        tapFeedback();
         this.onTap();
       }
     })
@@ -109,7 +114,11 @@ export struct McIconButton {
       .onTouch((event: TouchEvent) => {
         this.pressed = event.type === TouchType.Down;
       })
+      .accessibilityGroup(true)
+      .accessibilityText(this.glyph)
+      .accessibilityLevel('yes')
       .onClick(() => {
+        tapFeedback();
         this.onTap();
       })
   }

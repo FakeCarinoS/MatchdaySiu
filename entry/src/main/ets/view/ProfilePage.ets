@@ -469,6 +469,61 @@ export struct ProfilePage {
   }
 
   @Builder
+  exploreFollowSection() {
+    Column({ space: 8 }) {
+      Row({ space: 8 }) {
+        Text(t('探索关注', 'Explore follows'))
+          .fontSize(13)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.p().ink)
+          .layoutWeight(1)
+        Text(t('查看', 'View'))
+          .fontSize(11)
+          .fontColor(this.p().accent)
+      }
+      .width('100%')
+      Row({ space: 8 }) {
+        this.exploreFollowCount(`${this.s.favPlayers.length}`, t('球员', 'Players'))
+        this.exploreFollowCount(`${this.s.favCoaches.length}`, t('教练', 'Coaches'))
+        this.exploreFollowCount(`${this.s.followList().length}`, t('俱乐部', 'Clubs'))
+      }
+      .width('100%')
+    }
+    .width('100%')
+    .padding(14)
+    .backgroundColor(this.s.surface())
+    .backgroundEffect(this.s.cardEffect())
+    .backgroundBlurStyle(this.s.cardBlur())
+    .borderRadius(18)
+    .border({ width: 1, color: this.s.edgeColor() })
+    .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.99 })
+    .accessibilityGroup(true)
+    .accessibilityText(t('探索关注', 'Explore follows'))
+    .accessibilityLevel('yes')
+    .onClick(() => {
+      this.s.exploreTab = 'follow';
+      this.s.module = 'explore';
+    })
+  }
+
+  @Builder
+  exploreFollowCount(value: string, label: string) {
+    Column({ space: 2 }) {
+      Text(value)
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(this.p().ink)
+      Text(label)
+        .fontSize(11)
+        .fontColor(this.p().muted)
+    }
+    .layoutWeight(1)
+    .padding({ top: 8, bottom: 8 })
+    .backgroundColor(this.s.surfaceSoft())
+    .borderRadius(12)
+  }
+
+  @Builder
   favSection() {
     Column({ space: 8 }) {
       this.sectionHead(t('我的收藏', 'Saved'), '', () => {
@@ -864,6 +919,9 @@ export struct ProfilePage {
 
             this.profileCard()
             this.followSection()
+            if (this.s.favPlayers.length > 0 || this.s.favCoaches.length > 0) {
+              this.exploreFollowSection()
+            }
             this.favSection()
             this.menuSection()
 

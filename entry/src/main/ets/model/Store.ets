@@ -142,6 +142,15 @@ export class AppStore implements McResetTarget {
   @Trace favPlayers: string[] = [];
   @Trace favCoaches: string[] = [];
   @Trace recentViews: string[] = [];
+  @Trace searchHistory: string[] = [];
+  @Trace celebration: number = 0;
+  exploreTab: string = 'all';
+  exploreQuery: string = '';
+  explorePosFilter: string = '';
+  exploreSubPosFilter: string = '';
+  exploreLeagueFilter: string = '';
+  explorePlayerSort: string = 'value';
+  exploreVisibleCount: number = 30;
   @Trace liveAt: string = '';
   @Trace liveAtMs: number = 0;
   @Trace liveNote: string = '';
@@ -726,7 +735,7 @@ export class AppStore implements McResetTarget {
     if (order.length > 0) {
       return order;
     }
-    return ['laliga', 'epl', 'bundesliga', 'seriea', 'ligue1', 'ucl'];
+    return ['laliga', 'epl', 'bundesliga', 'seriea', 'ligue1', 'eng2', 'ucl'];
   }
 
   standings(key: string): McStandingRow[] {
@@ -1174,6 +1183,7 @@ export class AppStore implements McResetTarget {
       list.splice(at, 1);
     } else {
       list.push(id);
+      this.celebration += 1;
     }
     this.favPlayers = list;
     this.saveSettings();
@@ -1193,6 +1203,7 @@ export class AppStore implements McResetTarget {
       list.splice(at, 1);
     } else {
       list.push(id);
+      this.celebration += 1;
     }
     this.favCoaches = list;
     this.saveSettings();
@@ -1206,7 +1217,32 @@ export class AppStore implements McResetTarget {
     if (id.length === 0 || id === this.homeId) {
       return;
     }
+    const wasFollowing = this.clubFollowed(id);
     this.followToggle(id);
+    if (!wasFollowing && this.clubFollowed(id)) {
+      this.celebration += 1;
+    }
+  }
+
+  addSearchHistory(raw: string): void {
+    const term = raw.trim();
+    if (term.length === 0) {
+      return;
+    }
+    const list: string[] = [term];
+    for (let i = 0; i < this.searchHistory.length && list.length < 8; i++) {
+      const item = this.searchHistory[i];
+      if (item.toLowerCase() !== term.toLowerCase()) {
+        list.push(item);
+      }
+    }
+    this.searchHistory = list;
+    this.saveSettings();
+  }
+
+  clearSearchHistory(): void {
+    this.searchHistory = [];
+    this.saveSettings();
   }
 
   pushRecent(kind: string, id: string): void {
@@ -1417,7 +1453,7 @@ export class AppStore implements McResetTarget {
       const team = clubTeams[cid];
       const profile: McClubProfile = team.profile ?? {};
       const coach = profile.coach;
-      if (coach === undefined) {
+      if (coach === undefined || coach === null) {
         continue;
       }
       const coachId = coach.id ?? '';
@@ -1811,6 +1847,14 @@ export class AppStore implements McResetTarget {
 
   resetAllSettings(): void {
     resetAllSettingsFields(this, this.snapshot.default_home_id ?? '83');
+    this.celebration = 0;
+    this.exploreTab = 'all';
+    this.exploreQuery = '';
+    this.explorePosFilter = '';
+    this.exploreSubPosFilter = '';
+    this.exploreLeagueFilter = '';
+    this.explorePlayerSort = 'value';
+    this.exploreVisibleCount = 30;
     this.clearCache('background');
     this.clearCache('live');
     this.applyColorMode();

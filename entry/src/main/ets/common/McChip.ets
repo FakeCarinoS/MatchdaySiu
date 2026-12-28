@@ -1,5 +1,6 @@
 import { AppStore, store } from '../model/Store';
 import { McPalette, palette, withAlpha } from './Theme';
+import { tapFeedback } from './Haptic';
 
 @ComponentV2
 export struct McChip {
@@ -64,6 +65,7 @@ export struct McChip {
       .accessibilityText(this.label)
       .accessibilityLevel('yes')
       .onClick(() => {
+        tapFeedback();
         this.onTap();
       })
   }

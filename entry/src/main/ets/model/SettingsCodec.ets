@@ -27,6 +27,7 @@ export interface McSettingsTarget {
   favPlayers: string[];
   favCoaches: string[];
   recentViews: string[];
+  searchHistory: string[];
   notifyMatch: boolean;
   notifyScore: boolean;
   notifyNews: boolean;
@@ -146,6 +147,8 @@ export function applyStoredSettings(target: McSettingsTarget, text: string): voi
     target.favCoaches = favCoachesRaw.length > 0 ? favCoachesRaw.split('|') : [];
     const recentRaw = str(map['recentViews'], '');
     target.recentViews = recentRaw.length > 0 ? recentRaw.split('|') : [];
+    const searchRaw = str(map['searchHistory'], '');
+    target.searchHistory = searchRaw.length > 0 ? searchRaw.split('|').slice(0, 8) : [];
     target.notifyMatch = bool(map['notifyMatch'], true);
     target.notifyScore = bool(map['notifyScore'], true);
     target.notifyNews = bool(map['notifyNews'], false);
@@ -201,6 +204,7 @@ export function serializeSettings(target: McSettingsTarget): string {
     'favPlayers': target.favPlayers.join('|'),
     'favCoaches': target.favCoaches.join('|'),
     'recentViews': target.recentViews.join('|'),
+    'searchHistory': target.searchHistory.join('|'),
     'notifyMatch': target.notifyMatch,
     'notifyScore': target.notifyScore,
     'notifyNews': target.notifyNews,
@@ -259,6 +263,7 @@ export function resetAllSettingsFields(target: McResetTarget, defaultHomeId: str
   target.favPlayers = [];
   target.favCoaches = [];
   target.recentViews = [];
+  target.searchHistory = [];
   target.nickname = '';
   target.avatarUri = '';
   target.avatarPreset = '';
