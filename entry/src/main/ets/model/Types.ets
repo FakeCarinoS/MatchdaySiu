@@ -428,3 +428,64 @@ export interface McStreamLink {
   title: string;
   addedAt: number;
 }
+
+export interface McExplorePlayer {
+  id: string;
+  rawName: string;
+  name: string;
+  subName: string;
+  clubId: string;
+  clubName: string;
+  league: string;
+  position: string;
+  positionGroup: string;
+  value: number;
+  image: string;
+  photoId: string;
+  hasSeason: boolean;
+  jersey: string;
+  age: number;
+  foot: string;
+  appearances: number;
+  goals: number;
+  assists: number;
+  starts: number;
+  slotName: string;
+}
+
+export interface McExploreCoach {
+  id: string;
+  rawName: string;
+  name: string;
+  subName: string;
+  clubId: string;
+  clubName: string;
+  league: string;
+  since: string;
+  clubValue: number;
+}
+
+export interface McExploreClub {
+  id: string;
+  name: string;
+  rawName: string;
+  officialName: string;
+  league: string;
+  city: string;
+  country: string;
+  stadium: string;
+  marketValue: number;
+  avgAge: number;
+  squadSize: number;
+  logo: string;
+}
+
+export interface McExploreRecent {
+  kind: string;
+  id: string;
+}
+
+export interface McExploreNav {
+  kind: string;
+  id: string;
+}

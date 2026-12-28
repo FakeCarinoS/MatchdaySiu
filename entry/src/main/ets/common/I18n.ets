@@ -42,6 +42,9 @@ export function moduleLabel(key: string): string {
   if (key === 'news') {
     return t('主队动态', 'News');
   }
+  if (key === 'explore') {
+    return t('探索', 'Explore');
+  }
   return t('我的', 'Me');
 }
 
@@ -66,6 +69,9 @@ export function moduleShort(key: string): string {
   }
   if (key === 'news') {
     return t('动态', 'News');
+  }
+  if (key === 'explore') {
+    return t('探索', 'Explore');
   }
   return t('我的', 'Me');
 }

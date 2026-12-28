@@ -24,6 +24,9 @@ export interface McSettingsTarget {
   followIds: string[];
   favMatches: string[];
   favNews: string[];
+  favPlayers: string[];
+  favCoaches: string[];
+  recentViews: string[];
   notifyMatch: boolean;
   notifyScore: boolean;
   notifyNews: boolean;
@@ -137,6 +140,12 @@ export function applyStoredSettings(target: McSettingsTarget, text: string): voi
     target.favMatches = favMatchRaw.length > 0 ? favMatchRaw.split('|') : [];
     const favNewsRaw = str(map['favNews'], '');
     target.favNews = favNewsRaw.length > 0 ? favNewsRaw.split('|') : [];
+    const favPlayersRaw = str(map['favPlayers'], '');
+    target.favPlayers = favPlayersRaw.length > 0 ? favPlayersRaw.split('|') : [];
+    const favCoachesRaw = str(map['favCoaches'], '');
+    target.favCoaches = favCoachesRaw.length > 0 ? favCoachesRaw.split('|') : [];
+    const recentRaw = str(map['recentViews'], '');
+    target.recentViews = recentRaw.length > 0 ? recentRaw.split('|') : [];
     target.notifyMatch = bool(map['notifyMatch'], true);
     target.notifyScore = bool(map['notifyScore'], true);
     target.notifyNews = bool(map['notifyNews'], false);
@@ -189,6 +198,9 @@ export function serializeSettings(target: McSettingsTarget): string {
     'follow': target.followIds.join('|'),
     'favMatches': target.favMatches.join('|'),
     'favNews': target.favNews.join('|'),
+    'favPlayers': target.favPlayers.join('|'),
+    'favCoaches': target.favCoaches.join('|'),
+    'recentViews': target.recentViews.join('|'),
     'notifyMatch': target.notifyMatch,
     'notifyScore': target.notifyScore,
     'notifyNews': target.notifyNews,
@@ -244,6 +256,9 @@ export function resetAllSettingsFields(target: McResetTarget, defaultHomeId: str
   target.followIds = [];
   target.favMatches = [];
   target.favNews = [];
+  target.favPlayers = [];
+  target.favCoaches = [];
+  target.recentViews = [];
   target.nickname = '';
   target.avatarUri = '';
   target.avatarPreset = '';

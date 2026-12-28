@@ -113,6 +113,23 @@ export default class EntryAbility extends UIAbility {
       }
       return;
     }
+    if (path === 'explore' || path === 'player' || path === 'club' || path === 'coach') {
+      let kind = path === 'explore' ? this.decodeSafe(this.queryParam(uri, 'kind')) : path;
+      const entityId = this.decodeSafe(this.queryParam(uri, 'id'));
+      if (kind === 'players') {
+        kind = 'player';
+      } else if (kind === 'clubs') {
+        kind = 'club';
+      } else if (kind === 'coaches') {
+        kind = 'coach';
+      }
+      if ((kind === 'player' || kind === 'club' || kind === 'coach') && entityId.length > 0) {
+        store().pendingExploreKind = kind;
+        store().pendingExploreId = entityId;
+        store().module = 'explore';
+      }
+      return;
+    }
     if (path.startsWith('match')) {
       let rest = path.startsWith('match/') ? path.substring(6) : '';
       if (rest.length === 0) {

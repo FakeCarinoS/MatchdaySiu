@@ -8,6 +8,7 @@ export const MODULES: string[] = [
   'teamdata',
   'club',
   'news',
+  'explore',
   'settings',
 ];
 

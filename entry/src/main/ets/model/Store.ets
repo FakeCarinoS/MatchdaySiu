@@ -17,6 +17,7 @@ import { image } from '@kit.ImageKit';
 import { McPalette, glassCard, glassSoft, mixToward, palette, setWallpaperAccent, tintedPalette, wallPalette, withAlpha } from '../common/Theme';
 import {
   McClubFile,
+  McClubProfile,
   McLiveCache,
   McCacheEntry,
   McCardEntry,
@@ -42,6 +43,11 @@ import {
   McTeamStatsFile,
   McTimelineFile,
   McStreamLink,
+  McExploreClub,
+  McExploreCoach,
+  McExplorePlayer,
+  McExploreRecent,
+  McPlayer,
   McTransfersFile,
   McTransferTeam,
   CustomNameOverride,
@@ -58,6 +64,7 @@ import {
   parseCustomNames,
   playerNameFrom,
   playerShortFrom,
+  nameKey,
   putCustomName,
   removeCustomName,
 } from './NameCatalog';
@@ -127,9 +134,14 @@ export class AppStore implements McResetTarget {
   @Trace wallSoft: string = '#E8F0FE';
   @Trace wallHero: string = '#0B2B5B';
   navStack: NavPathStack = new NavPathStack();
+  @Trace pendingExploreKind: string = '';
+  @Trace pendingExploreId: string = '';
   @Trace followIds: string[] = [];
   @Trace favMatches: string[] = [];
   @Trace favNews: string[] = [];
+  @Trace favPlayers: string[] = [];
+  @Trace favCoaches: string[] = [];
+  @Trace recentViews: string[] = [];
   @Trace liveAt: string = '';
   @Trace liveAtMs: number = 0;
   @Trace liveNote: string = '';
@@ -171,6 +183,11 @@ export class AppStore implements McResetTarget {
   private timelineData?: Record<string, McEvent[]>;
   private timelineLoading: boolean = false;
   private slimData: boolean = false;
+  private exploreCacheKey: string = '';
+  private explorePlayerList: McExplorePlayer[] = [];
+  private exploreCoachList: McExploreCoach[] = [];
+  private exploreClubList: McExploreClub[] = [];
+  private noCustomNames: CustomNameOverrides = { version: 1, byId: {}, byAlias: {} };
 
   async init(context: common.UIAbilityContext): Promise<void> {
     this.ctx = context;
@@ -1143,6 +1160,306 @@ export class AppStore implements McResetTarget {
     return this.cardIndex[playerId];
   }
 
+  isFavPlayer(id: string): boolean {
+    return id.length > 0 && this.favPlayers.indexOf(id) >= 0;
+  }
+
+  toggleFavPlayer(id: string): void {
+    if (id.length === 0) {
+      return;
+    }
+    const list = this.favPlayers.slice();
+    const at = list.indexOf(id);
+    if (at >= 0) {
+      list.splice(at, 1);
+    } else {
+      list.push(id);
+    }
+    this.favPlayers = list;
+    this.saveSettings();
+  }
+
+  isFavCoach(id: string): boolean {
+    return id.length > 0 && this.favCoaches.indexOf(id) >= 0;
+  }
+
+  toggleFavCoach(id: string): void {
+    if (id.length === 0) {
+      return;
+    }
+    const list = this.favCoaches.slice();
+    const at = list.indexOf(id);
+    if (at >= 0) {
+      list.splice(at, 1);
+    } else {
+      list.push(id);
+    }
+    this.favCoaches = list;
+    this.saveSettings();
+  }
+
+  clubFollowed(id: string): boolean {
+    return id.length > 0 && (id === this.homeId || this.followIds.indexOf(id) >= 0);
+  }
+
+  toggleClubFollow(id: string): void {
+    if (id.length === 0 || id === this.homeId) {
+      return;
+    }
+    this.followToggle(id);
+  }
+
+  pushRecent(kind: string, id: string): void {
+    if (kind.length === 0 || id.length === 0) {
+      return;
+    }
+    const key = `${kind}:${id}`;
+    const list: string[] = [key];
+    for (let i = 0; i < this.recentViews.length && list.length < 12; i++) {
+      if (this.recentViews[i] !== key) {
+        list.push(this.recentViews[i]);
+      }
+    }
+    this.recentViews = list;
+    this.saveSettings();
+  }
+
+  recentItems(): McExploreRecent[] {
+    const out: McExploreRecent[] = [];
+    for (let i = 0; i < this.recentViews.length; i++) {
+      const key = this.recentViews[i];
+      const at = key.indexOf(':');
+      if (at <= 0 || at >= key.length - 1) {
+        continue;
+      }
+      const item: McExploreRecent = {
+        kind: key.substring(0, at),
+        id: key.substring(at + 1),
+      };
+      out.push(item);
+    }
+    return out;
+  }
+
+  clearPendingExplore(): void {
+    this.pendingExploreKind = '';
+    this.pendingExploreId = '';
+  }
+
+  explorePlayers(): McExplorePlayer[] {
+    this.ensureExplore();
+    return this.explorePlayerList;
+  }
+
+  exploreCoaches(): McExploreCoach[] {
+    this.ensureExplore();
+    return this.exploreCoachList;
+  }
+
+  exploreClubs(): McExploreClub[] {
+    this.ensureExplore();
+    return this.exploreClubList;
+  }
+
+  private explorePositionGroup(raw: string): string {
+    const value = raw.toLowerCase();
+    if (value.includes('goalkeeper') || value === 'g') {
+      return 'gk';
+    }
+    if (value.includes('midfield')) {
+      return 'mf';
+    }
+    if (value.includes('back') || value.includes('defender') || value.includes('sweeper')) {
+      return 'df';
+    }
+    if (value.includes('forward') || value.includes('winger') || value.includes('striker')
+      || value.includes('attacker')) {
+      return 'fw';
+    }
+    return '';
+  }
+
+  private ensureExplore(): void {
+    const key = `${this.dataVersion}|${this.lang}|${this.resolvedLang()}|${JSON.stringify(this.customNames)}`;
+    if (key === this.exploreCacheKey) {
+      return;
+    }
+    this.exploreCacheKey = key;
+    const isZh = this.resolvedLang() === 'zh';
+    const clubIdByName = new Map<string, string>();
+    const marketClubs = this.market.clubs ?? {};
+    const marketClubIds = Object.keys(marketClubs);
+    for (let i = 0; i < marketClubIds.length; i++) {
+      const id = marketClubIds[i];
+      const mc = marketClubs[id];
+      const name = mc !== undefined ? (mc.name ?? '') : '';
+      if (name.length > 0) {
+        clubIdByName.set(nameKey(name), id);
+      }
+    }
+    const clubTeams = this.clubs.teams ?? {};
+    const clubIds = Object.keys(clubTeams);
+    for (let i = 0; i < clubIds.length; i++) {
+      const id = clubIds[i];
+      const team = clubTeams[id];
+      const profile: McClubProfile = team.profile ?? {};
+      const names: string[] = [profile.name ?? '', profile.official_name ?? '', profile.short_name ?? ''];
+      for (let j = 0; j < names.length; j++) {
+        if (names[j].length > 0) {
+          clubIdByName.set(nameKey(names[j]), id);
+        }
+      }
+    }
+    const squadsTeams = this.squads.teams ?? {};
+    const squadIds = Object.keys(squadsTeams);
+    const starterById = new Map<string, McPlayer>();
+    const starterTeam = new Map<string, string>();
+    for (let i = 0; i < squadIds.length; i++) {
+      const teamId = squadIds[i];
+      const starters = squadsTeams[teamId].common_starters ?? [];
+      for (let j = 0; j < starters.length; j++) {
+        const player = starters[j];
+        const pid = player.id ?? '';
+        if (pid.length > 0 && !starterById.has(pid)) {
+          starterById.set(pid, player);
+          starterTeam.set(pid, teamId);
+        }
+      }
+    }
+    const clubDtos: McExploreClub[] = [];
+    const clubById = new Map<string, McExploreClub>();
+    for (let i = 0; i < clubIds.length; i++) {
+      const id = clubIds[i];
+      const team = clubTeams[id];
+      const profile: McClubProfile = team.profile ?? {};
+      const ref = this.team(id);
+      const mc = marketClubs[id];
+      const marketName = mc !== undefined ? (mc.name ?? '') : '';
+      const raw = (profile.name ?? '').length > 0 ? (profile.name ?? '') : marketName;
+      const display = ref !== undefined ? this.teamLabel(ref)
+        : clubNameFrom(team.name ?? raw, this.zhNames, isZh);
+      const dto: McExploreClub = {
+        id: id,
+        name: display,
+        rawName: raw,
+        officialName: profile.official_name ?? raw,
+        league: ref?.league ?? (squadsTeams[id]?.league ?? ''),
+        city: profile.city ?? '',
+        country: profile.country ?? '',
+        stadium: profile.stadium ?? '',
+        marketValue: profile.market_value ?? 0,
+        avgAge: profile.squad?.averageAge ?? 0,
+        squadSize: profile.squad?.size ?? 0,
+        logo: this.logoPath(id),
+      };
+      clubDtos.push(dto);
+      clubById.set(id, dto);
+    }
+    clubDtos.sort((a: McExploreClub, b: McExploreClub): number => b.marketValue - a.marketValue);
+    const marketPlayers = this.market.players ?? {};
+    const playerIds = Object.keys(marketPlayers);
+    const playerDtos: McExplorePlayer[] = [];
+    for (let i = 0; i < playerIds.length; i++) {
+      const pid = playerIds[i];
+      const mp = marketPlayers[pid];
+      const sp = starterById.get(pid);
+      const marketName = mp.tm_name ?? '';
+      const raw = marketName.length > 0 ? marketName : (sp?.name ?? pid);
+      const clubRaw = mp.tm_club ?? '';
+      let clubId = clubIdByName.get(nameKey(clubRaw)) ?? '';
+      if (clubId.length === 0) {
+        clubId = starterTeam.get(pid) ?? '';
+      }
+      const clubDto = clubId.length > 0 ? clubById.get(clubId) : undefined;
+      const clubDisplay = clubDto !== undefined ? clubDto.name : clubNameFrom(clubRaw, this.zhNames, isZh);
+      const display = this.playerName(pid, raw);
+      const enName = playerNameFrom(pid, raw, this.noCustomNames, this.names, this.zhNames, false);
+      const zhName = playerNameFrom(pid, raw, this.noCustomNames, this.names, this.zhNames, true);
+      let subName = '';
+      if (isZh) {
+        subName = enName !== display ? enName : '';
+      } else {
+        subName = zhName !== display ? zhName : '';
+      }
+      const marketPos = mp.tm_position ?? '';
+      const position = marketPos.length > 0 ? marketPos : (sp?.position_name ?? sp?.slot_name ?? '');
+      const ref = clubId.length > 0 ? this.team(clubId) : undefined;
+      const dto: McExplorePlayer = {
+        id: pid,
+        rawName: raw,
+        name: display,
+        subName: subName,
+        clubId: clubId,
+        clubName: clubDisplay,
+        league: ref?.league ?? (squadsTeams[clubId]?.league ?? ''),
+        position: position,
+        positionGroup: this.explorePositionGroup(position),
+        value: mp.value ?? 0,
+        image: mp.image ?? '',
+        photoId: sp?.photo_id ?? '',
+        hasSeason: sp !== undefined,
+        jersey: sp?.jersey ?? '',
+        age: sp?.age ?? 0,
+        foot: sp?.foot ?? '',
+        appearances: sp?.appearances ?? 0,
+        goals: sp?.goals ?? 0,
+        assists: sp?.assists ?? 0,
+        starts: sp?.starts ?? 0,
+        slotName: sp?.slot_name ?? '',
+      };
+      playerDtos.push(dto);
+    }
+    playerDtos.sort((a: McExplorePlayer, b: McExplorePlayer): number => b.value - a.value);
+    const coachDtos: McExploreCoach[] = [];
+    const seenCoaches = new Set<string>();
+    for (let i = 0; i < clubIds.length; i++) {
+      const cid = clubIds[i];
+      const team = clubTeams[cid];
+      const profile: McClubProfile = team.profile ?? {};
+      const coach = profile.coach;
+      if (coach === undefined) {
+        continue;
+      }
+      const coachId = coach.id ?? '';
+      const raw = coach.name ?? '';
+      if (coachId.length === 0 || raw.length === 0 || seenCoaches.has(coachId)) {
+        continue;
+      }
+      seenCoaches.add(coachId);
+      const display = this.coachName(coachId, raw);
+      const zhCoach = coachNameFrom(coachId, raw, this.zhNames, true);
+      let subName = '';
+      if (isZh) {
+        subName = raw !== display ? raw : '';
+      } else {
+        subName = zhCoach !== display ? zhCoach : '';
+      }
+      const clubDto = clubById.get(cid);
+      const ref = this.team(cid);
+      const dto: McExploreCoach = {
+        id: coachId,
+        rawName: raw,
+        name: display,
+        subName: subName,
+        clubId: cid,
+        clubName: clubDto !== undefined ? clubDto.name : this.displayName(cid),
+        league: ref?.league ?? (squadsTeams[cid]?.league ?? ''),
+        since: coach.since ?? '',
+        clubValue: profile.market_value ?? 0,
+      };
+      coachDtos.push(dto);
+    }
+    coachDtos.sort((a: McExploreCoach, b: McExploreCoach): number => {
+      if (b.clubValue !== a.clubValue) {
+        return b.clubValue - a.clubValue;
+      }
+      return a.name.localeCompare(b.name);
+    });
+    this.exploreClubList = clubDtos;
+    this.explorePlayerList = playerDtos;
+    this.exploreCoachList = coachDtos;
+  }
+
   customNameFor(id: string, fallback: string): string {
     return customNameFor(this.customNames, id, fallback);
   }
@@ -1508,6 +1825,7 @@ export class AppStore implements McResetTarget {
     this.saveStreamLinks();
     this.clearPendingStream();
     this.stopStream();
+    this.clearPendingExplore();
     this.clearCache('all');
     this.liveNews = [];
     this.loadNews();
@@ -1767,7 +2085,7 @@ export class AppStore implements McResetTarget {
   }
 
   quickKeys(): string[] {
-    return ['fixtures', 'standings', 'squad', 'teamdata', 'club', 'news', 'settings'];
+    return ['explore', 'fixtures', 'standings', 'squad', 'teamdata', 'club', 'news', 'settings'];
   }
 
   quickVisible(): string[] {

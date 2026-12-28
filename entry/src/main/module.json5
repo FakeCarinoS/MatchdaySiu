@@ -106,6 +106,22 @@
               {
                 "scheme": "matchdaysiu",
                 "host": "tab"
+              },
+              {
+                "scheme": "matchdaysiu",
+                "host": "explore"
+              },
+              {
+                "scheme": "matchdaysiu",
+                "host": "player"
+              },
+              {
+                "scheme": "matchdaysiu",
+                "host": "club"
+              },
+              {
+                "scheme": "matchdaysiu",
+                "host": "coach"
               }
             ]
           },

@@ -14,6 +14,7 @@ import lazy { SquadPage } from '../view/SquadPage';
 import lazy { TeamDataPage } from '../view/TeamDataPage';
 import lazy { ClubPage } from '../view/ClubPage';
 import lazy { NewsPage } from '../view/NewsPage';
+import lazy { ExplorePage } from '../view/ExplorePage';
 import lazy { ProfilePage } from '../view/ProfilePage';
 import { refreshLive } from '../service/Live';
 import { syncMatchReminders } from '../service/Reminder';
@@ -407,6 +408,13 @@ struct Index {
     } else if (this.s.module === 'news') {
       Column() {
         NewsPage()
+      }
+      .width('100%')
+      .height('100%')
+      .transition(pageSwap())
+    } else if (this.s.module === 'explore') {
+      Column() {
+        ExplorePage()
       }
       .width('100%')
       .height('100%')

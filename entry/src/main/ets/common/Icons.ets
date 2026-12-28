@@ -11,6 +11,7 @@ const ICONS: Record<string, McModuleIcon> = {
   'teamdata': { name: 'doc_text', fill: 'doc_text_fill' },
   'club': { name: 'star_trophy', fill: 'star_trophy_fill' },
   'news': { name: 'dot_radiowaves', fill: 'dot_radiowaves_message_fill' },
+  'explore': { name: 'magnifyingglass', fill: 'magnifyingglass' },
   'settings': { name: 'person', fill: 'person_fill' },
   'look': { name: 'paintpalette', fill: 'paintpalette_fill' },
   'wallpaper': { name: 'photo_self_portrait', fill: 'photo_self_portrait' },
