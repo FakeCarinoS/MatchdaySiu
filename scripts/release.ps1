@@ -24,16 +24,16 @@ if ($Version -notmatch '^\d+\.\d+\.\d+$') {
 $parts = $Version.Split('.')
 $code = ([int]$parts[0] * 10000000) + 1000000 + ([int]$parts[1] * 10000) + ([int]$parts[2] * 1000)
 
-$branch = (git rev-parse --abbrev-ref HEAD).Trim()
+$branch = ((git rev-parse --abbrev-ref HEAD) | Out-String).Trim()
 if ($branch -ne 'main') {
   throw "Releases must be cut from 'main' (current: '$branch')"
 }
-if ((git status --porcelain).Trim().Length -gt 0) {
+if (((git status --porcelain) | Out-String).Trim().Length -gt 0) {
   throw "Working tree is not clean. Commit or stash changes before releasing."
 }
 git fetch origin
-$localHead = (git rev-parse HEAD).Trim()
-$remoteHead = (git rev-parse origin/main).Trim()
+$localHead = ((git rev-parse HEAD) | Out-String).Trim()
+$remoteHead = ((git rev-parse origin/main) | Out-String).Trim()
 if ($localHead -ne $remoteHead) {
   throw "Local main is not in sync with origin/main. Pull or push first."
 }
@@ -82,7 +82,7 @@ $assetPath = Join-Path ([System.IO.Path]::GetTempPath()) $assetName
 Copy-Item -LiteralPath $hapSource -Destination $assetPath -Force
 
 # build-profile.json5 is temporarily modified by signing; never commit it.
-$profileDirty = (git diff --name-only -- build-profile.json5).Trim()
+$profileDirty = ((git diff --name-only -- build-profile.json5) | Out-String).Trim()
 if ($profileDirty.Length -gt 0) {
   git checkout -- build-profile.json5
 }
