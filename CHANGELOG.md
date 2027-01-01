@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.1.6] - 2027-01-01
+
 ### Added
 
 - 球员生涯/身价补齐：内置 `player_careers.json`（2,084 名球员、12,663 条俱乐部×赛季记录，来源 Transfermarkt player-scores Kaggle 汇总 + ESPN 2026/27 数据），球员面板展示多赛季表与身价折线，缺历史球员回退当前赛季；新增 `scripts/convert_player_careers.py` 用于转换上游/Android 生涯数据。
