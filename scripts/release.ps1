@@ -1,4 +1,4 @@
-# MatchdaySiu release helper (Windows PowerShell 5.1+)
+﻿# MatchdaySiu release helper (Windows PowerShell 5.1+)
 # Usage:  powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.1.4
 # Requires: clean working tree on main, devecocli on PATH, GITHUB_TOKEN env var (or git credential helper).
 
