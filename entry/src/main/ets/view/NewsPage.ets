@@ -6,6 +6,7 @@ import { McPalette, withAlpha } from '../common/Theme';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
+import { FirstHint } from '../common/FirstHint';
 
 @ComponentV2
 export struct NewsPage {
@@ -157,6 +158,8 @@ export struct NewsPage {
     .padding({ left: 16, right: 16, top: 10 + this.s.contentTop, bottom: 10 })
   }
 
+  private favTapAt: number = 0;
+
   private favId(item: McNewsItem): string {
     return `${item.id ?? 0}`;
   }
@@ -233,6 +236,19 @@ export struct NewsPage {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
+      Text(this.isFav(item) ? '★' : '☆')
+        .width(32)
+        .height(36)
+        .fontSize(15)
+        .fontColor(this.isFav(item) ? '#E0B23C' : this.p().muted)
+        .textAlign(TextAlign.Center)
+        .accessibilityGroup(true)
+        .accessibilityText(this.isFav(item) ? t('取消收藏', 'Remove from saved') : t('收藏动态', 'Save story'))
+        .accessibilityLevel('yes')
+        .onClick(() => {
+          this.favTapAt = Date.now();
+          this.s.favNewsToggle(this.favId(item));
+        })
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
@@ -243,6 +259,9 @@ export struct NewsPage {
     .hoverEffect(HoverEffect.Auto)
     .bindContextMenu(this.newsMenu(item), ResponseType.LongPress)
     .onClick(() => {
+      if (Date.now() - this.favTapAt < 300) {
+        return;
+      }
       this.open(item);
     })
   }
@@ -328,6 +347,8 @@ export struct NewsPage {
       .backgroundBlurStyle(this.s.cardBlur())
       .borderRadius(16)
       .border({ width: 1, color: this.s.edgeColor() })
+
+      FirstHint({ hintId: 'news', text: t('提示：点右侧 ☆ 可收藏，长按新闻可用浏览器打开', 'Tip: tap ☆ to save; long-press a story to open it in the browser') })
 
       if (this.list().length === 0) {
         Column({ space: 6 }) {

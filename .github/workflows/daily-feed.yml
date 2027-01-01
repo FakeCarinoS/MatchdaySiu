@@ -1,0 +1,36 @@
+name: Daily Feed
+
+on:
+  schedule:
+    - cron: '20 22 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Refresh data snapshot
+        run: python3 scripts/fetch_eng2.py
+        continue-on-error: true
+      - name: Build daily feed
+        run: python3 scripts/build_daily_feed.py
+      - name: Commit feed if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add feed entry/src/main/resources/rawfile/data
+          if git diff --cached --quiet; then
+            echo "No data change"
+          else
+            git commit -m "chore(data): daily feed update"
+            git push
+          fi

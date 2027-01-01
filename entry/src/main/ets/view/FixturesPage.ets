@@ -7,7 +7,10 @@ import { compLabel, isEn, t, teamName, weekLabel } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
 import { isExpanded, isRail, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
-import { refreshLive } from '../service/Live';
+import { refreshEverything } from '../service/RefreshAll';
+import { MatchWeather } from '../common/MatchWeather';
+import { DataStatusBar } from '../common/DataStatusBar';
+import { FirstHint } from '../common/FirstHint';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
 import { matchShareText, sharePlainText } from '../service/Share';
 import { extractHttpUrl, hostOf, streamTitleOf } from '../service/Stream';
@@ -598,7 +601,7 @@ export struct FixturesPage {
   }
 
   private startRefresh(): void {
-    refreshLive(true).then(() => {
+    refreshEverything().then(() => {
       this.pulling = false;
     }).catch(() => {
       this.pulling = false;
@@ -661,6 +664,7 @@ export struct FixturesPage {
   private closeSheetsForStream(): void {
     this.streamEditOpen = false;
     this.detailOpen = false;
+    this.s.fixturesSheetOpen = false;
   }
 
   private watchStream(m: McMatch): void {
@@ -1087,7 +1091,7 @@ export struct FixturesPage {
             Text(t('场地', 'Venue'))
               .fontSize(11)
               .fontColor(this.p().muted);
-            Text((this.detailMatch.venue ?? '').length > 0 ? (this.detailMatch.venue ?? '') : t('待定', 'TBD'))
+            Text((this.detailMatch.venue ?? '').length > 0 ? this.s.stadiumName(this.detailMatch.venue ?? '') : t('待定', 'TBD'))
               .fontSize(11)
               .fontColor(this.p().inkSoft)
               .layoutWeight(1)
@@ -1102,6 +1106,8 @@ export struct FixturesPage {
           }
           .width('100%')
           .padding({ left: 4, right: 4 })
+
+          MatchWeather({ match: this.detailMatch })
 
           if (this.streamOfCurrent() !== undefined && !this.streamEditOpen) {
             Row({ space: 8 }) {
@@ -1383,7 +1389,7 @@ export struct FixturesPage {
   }
 
   private venueLine(m: McMatch): string {
-    const venue = (m.venue ?? '').trim();
+    const venue = this.s.stadiumName((m.venue ?? '').trim());
     if (venue.length === 0) {
       return '';
     }
@@ -1652,7 +1658,30 @@ export struct FixturesPage {
     }
   }
 
+  @Monitor('detailOpen')
+  onDetailOpenChanged(): void {
+    this.s.fixturesSheetOpen = this.detailOpen;
+  }
+
+  @Monitor('s.closeSheetToken')
+  onBackCloseSheet(): void {
+    if (this.detailOpen || this.streamEditOpen) {
+      this.detailOpen = false;
+      this.streamEditOpen = false;
+      this.s.fixturesSheetOpen = false;
+    }
+  }
+
   aboutToAppear(): void {
+    this.comp = this.s.fixComp.length > 0 ? this.s.fixComp : 'all';
+    this.status = this.s.fixStatus.length > 0 ? this.s.fixStatus : 'all';
+    this.focus = this.s.fixFocus.length > 0 ? this.s.fixFocus : 'all';
+    this.monthPicked = this.s.fixMonth;
+    this.confirmedOnly = this.s.fixConfirmedOnly;
+    this.viewMode = this.s.fixViewMode.length > 0 ? this.s.fixViewMode : 'list';
+    this.pickedDate = this.s.fixPickedDate;
+    this.query = this.s.fixQuery;
+    this.searchDraft = this.s.fixQuery;
     this.syncGroupSource();
     this.openPending();
     this.tickCountdown();
@@ -1662,9 +1691,27 @@ export struct FixturesPage {
     this.stuckTimer = setInterval(() => {
       this.syncStuck();
     }, 140);
+    if (this.viewMode === 'calendar') {
+      this.s.ensureAllMonths();
+    }
+    if (this.s.fixScroll > 0) {
+      setTimeout(() => {
+        this.scroller.scrollTo({ xOffset: 0, yOffset: this.s.fixScroll });
+      }, 120);
+    }
   }
 
   aboutToDisappear(): void {
+    this.s.fixturesSheetOpen = false;
+    this.s.fixComp = this.comp;
+    this.s.fixStatus = this.status;
+    this.s.fixFocus = this.focus;
+    this.s.fixMonth = this.monthPicked;
+    this.s.fixConfirmedOnly = this.confirmedOnly;
+    this.s.fixViewMode = this.viewMode;
+    this.s.fixPickedDate = this.pickedDate;
+    this.s.fixQuery = this.query;
+    this.s.fixScroll = this.scroller.currentOffset().yOffset;
     if (this.cdTimer >= 0) {
       clearInterval(this.cdTimer);
       this.cdTimer = -1;
@@ -2156,6 +2203,9 @@ export struct FixturesPage {
             }
           }
           .width('100%')
+
+          DataStatusBar()
+          FirstHint({ hintId: 'fixtures', text: t('提示：左滑或长按比赛可收藏，点击筛选可组合联赛/状态/月份', 'Tip: swipe left or long-press a match to save; use filters for league/status/month') })
 
           this.filterSummary()
 

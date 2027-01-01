@@ -17,6 +17,10 @@ import lazy { NewsPage } from '../view/NewsPage';
 import lazy { ExplorePage } from '../view/ExplorePage';
 import lazy { ProfilePage } from '../view/ProfilePage';
 import { refreshLive } from '../service/Live';
+import { checkDailyFeed } from '../service/DataFeed';
+import { refreshFxRate } from '../service/Fx';
+import { startLiveCenter, stopLiveCenter } from '../service/LiveCenter';
+import { DataFlashOverlay } from '../common/DataFlashOverlay';
 import { syncMatchReminders } from '../service/Reminder';
 import { syncLiveView } from '../service/LiveView';
 import lazy { TeamPicker } from '../view/TeamPicker';
@@ -43,7 +47,18 @@ struct Index {
   private ctx?: common.UIAbilityContext;
 
   onPageHide(): void {
+    stopLiveCenter();
     this.s.saveSettingsNow();
+  }
+
+  onPageShow(): void {
+    if (this.s.ready) {
+      if (this.s.netRefresh) {
+        refreshFxRate();
+      }
+      checkDailyFeed(true);
+      startLiveCenter();
+    }
   }
 
   aboutToAppear(): void {
@@ -66,6 +81,14 @@ struct Index {
     }
     if (this.s.newsReaderOpen) {
       this.s.newsReaderOpen = false;
+      return true;
+    }
+    if (this.s.exploreRowMenuOpen || this.s.exploreSheetOpen || this.s.fixturesSheetOpen) {
+      this.s.closeSheetToken += 1;
+      return true;
+    }
+    if (this.s.navStack.size() > 0) {
+      this.s.navStack.pop();
       return true;
     }
     if (this.s.module !== 'home') {
@@ -148,7 +171,12 @@ struct Index {
     this.s.init(ctx).then(() => {
       if (this.s.netRefresh) {
         refreshLive();
+        refreshFxRate();
+        setTimeout(() => {
+          checkDailyFeed(true);
+        }, 700);
       }
+      startLiveCenter();
       syncMatchReminders();
       syncLiveView(this.s).catch(() => {
       });
@@ -190,6 +218,7 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    stopLiveCenter();
     this.s.saveSettingsNow();
     if (this.listenerMd !== undefined) {
       this.listenerMd.off('change');
@@ -207,11 +236,7 @@ struct Index {
   }
 
   private freshnessText(): string {
-    if (this.s.liveAt.length > 0) {
-      return `${t('更新', 'Updated')} ${this.s.liveAt}`;
-    }
-    const generated = this.s.snapshot.generated_local ?? '';
-    return `${t('快照', 'Snapshot')} ${generated}`;
+    return this.s.feedStampText();
   }
 
   private frostedOn(): boolean {
@@ -640,6 +665,10 @@ struct Index {
 
       if (this.s.celebration > 0) {
         ConfettiOverlay({ trigger: this.s.celebration })
+      }
+
+      if (this.s.feedFlash) {
+        DataFlashOverlay()
       }
     }
     .width('100%')

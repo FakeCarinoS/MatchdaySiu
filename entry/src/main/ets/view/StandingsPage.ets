@@ -5,6 +5,7 @@ import { McPalette, withAlpha } from '../common/Theme';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
+import { DataStatusBar } from '../common/DataStatusBar';
 
 @ComponentV2
 export struct StandingsPage {
@@ -56,7 +57,21 @@ export struct StandingsPage {
 
   aboutToAppear(): void {
     const league = this.s.leagueOfHome();
-    this.comp = league.length > 0 ? league : 'laliga';
+    const saved = this.s.standingsComp;
+    this.comp = saved.length > 0 && this.s.competitionKeys().indexOf(saved) >= 0
+      ? saved : (league.length > 0 ? league : 'laliga');
+    this.nearOnly = this.s.standingsNearOnly;
+  }
+
+  aboutToDisappear(): void {
+    this.s.standingsComp = this.comp;
+    this.s.standingsNearOnly = this.nearOnly;
+  }
+
+  @Monitor('comp', 'nearOnly')
+  onStandingsStateChanged(): void {
+    this.s.standingsComp = this.comp;
+    this.s.standingsNearOnly = this.nearOnly;
   }
 
   private isUcl(): boolean {
@@ -233,9 +248,6 @@ export struct StandingsPage {
             : t('完整积分榜 · 主队行高亮', 'Full tables · your club highlighted'))
               .fontSize(11)
               .fontColor(this.p().muted)
-            Text(this.s.dataStampText())
-              .fontSize(9)
-              .fontColor(this.p().muted)
             Row({ space: 6 }) {
               if (this.isUcl()) {
                 Text(t('排序规则', 'Rules'))
@@ -276,6 +288,7 @@ export struct StandingsPage {
           }
         }
         .width('100%')
+        DataStatusBar()
 
         Scroll() {
           Row({ space: 6 }) {

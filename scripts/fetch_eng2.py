@@ -1091,6 +1091,34 @@ def build_squad_team(team: dict[str, Any], roster: list[dict[str, Any]]) -> dict
     }
 
 
+CITY_BY_CLUB = {
+    "Birmingham City": "伯明翰",
+    "Blackburn Rovers": "布莱克本",
+    "Bolton Wanderers": "博尔顿",
+    "Bristol City": "布里斯托尔",
+    "Burnley": "伯恩利",
+    "Cardiff City": "卡迪夫",
+    "Charlton Athletic": "伦敦",
+    "Derby County": "德比",
+    "Lincoln City": "林肯",
+    "Middlesbrough": "米德尔斯堡",
+    "Millwall": "伦敦",
+    "Norwich City": "诺维奇",
+    "Portsmouth": "朴茨茅斯",
+    "Preston North End": "普雷斯顿",
+    "Queens Park Rangers": "伦敦",
+    "Sheffield United": "谢菲尔德",
+    "Southampton": "南安普顿",
+    "Stoke City": "斯托克",
+    "Swansea City": "斯旺西",
+    "Watford": "沃特福德",
+    "West Bromwich Albion": "西布罗姆维奇",
+    "West Ham United": "伦敦",
+    "Wolverhampton Wanderers": "伍尔弗汉普顿",
+    "Wrexham": "雷克瑟姆",
+}
+
+
 def build_club_info(team: dict[str, Any], roster: list[dict[str, Any]],
                     roster_payload: dict[str, Any], venue: str) -> dict[str, Any]:
     coaches = roster_payload.get("coach") or []
@@ -1111,7 +1139,7 @@ def build_club_info(team: dict[str, Any], roster: list[dict[str, Any]],
         "abbreviation": team["abbr"],
         "crest": f"https://a.espncdn.com/i/teamlogos/soccer/500/{team['id']}.png",
         "country": "England",
-        "city": "",
+        "city": CITY_BY_CLUB.get(team["raw_name"], ""),
         "address": "",
         "stadium": venue,
         "capacity": 0,

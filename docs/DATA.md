@@ -19,6 +19,7 @@
 | `hotnews.json` | 新闻快照 |
 | `player_names.json` / `player_names_zh.json` | 球员英文 / 中文名映射 |
 | `player_photos_0.json` ～ `player_photos_15.json` | 球员照片分片 |
+| `player_careers.json` | 球员历史赛季表与每季身价（2,084 名球员、12,663 条俱乐部×赛季记录），来源 Transfermarkt player-scores Kaggle 汇总；可用 `scripts/build_player_careers.py --bulk <player-scores.zip>` 重建或 `scripts/convert_player_careers.py` 转换上游格式 |
 
 资源目录：
 
@@ -43,9 +44,20 @@
 5. 中文名可通过 `python scripts/zh_names_tool.py translate` 与 `merge` 补全（未覆盖时界面回退英文名）。
 6. 重新运行 `devecocli build` 并覆盖安装验证。
 
+## 每日更新 feed
+
+- `scripts/build_daily_feed.py` 从 `rawfile/data` 生成 `feed/snapshot.json`（赛程、积分榜、时间线）与 `feed/manifest.json`（版本、UTC/北京时间、SHA-256、大小）。
+- 客户端按 manifest → snapshot 顺序拉取（GitHub Raw → jsDelivr 回退），校验时间戳一致后合并并缓存为 `filesDir/feed.json`；每日首次检查仅在成功应用新快照时短提示，失败/已是最新静默并保留当前快照，当天失败不重复自动检查；手动检查在「数据更新」页显示结果。
+- `.github/workflows/daily-feed.yml` 每日 UTC 22:20 尝试刷新英冠数据并重建 feed；`player_careers.json` 与球场派生雷达均在本地计算/可选导入，不依赖远端接口。
+
+## 在线增强（无需 Key）
+
+- 比赛天气：Open-Meteo Geocoding（主场城市/球场/球队名回退） + Forecast（16 天逐时，取开球最近小时）；仅在未开赛/进行中且开球在预报窗口内展示，缓存于应用进程内，失败静默不展示。
+- 参考汇率：Frankfurter（EUR→CNY），结果与日期持久化到设置，失败保留上次值或默认 7.8；仅作参考换算，原始身价仍以欧元展示。
+
 ## 联网缓存
 
-- 实时数据缓存位置：应用沙箱 `filesDir/live.json`。
+- 实时数据缓存位置：应用沙箱 `filesDir/live.json`；每日快照缓存：`filesDir/feed.json`。
 - 缓存包含数据源、更新时间与比分 / 积分榜 / 新闻增量，不会写回 `rawfile` 快照。
 - 在设置中心切换镜像、恢复默认设置或清除应用数据后，缓存会被重置或忽略。
 

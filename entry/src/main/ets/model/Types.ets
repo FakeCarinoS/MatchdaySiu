@@ -104,6 +104,8 @@ export interface McMatch {
 
 export interface McSnapshot {
   generator_version?: string;
+  generated_at_utc?: string;
+  generated_at_cst?: string;
   generated_local?: string;
   season?: string;
   default_home_id?: string;
@@ -375,6 +377,8 @@ export interface McZhNamesFile {
   aliases?: Record<string, string>;
   coaches?: Record<string, string>;
   clubs?: Record<string, string>;
+  countries?: Record<string, string>;
+  stadiums?: Record<string, string>;
 }
 
 export interface CustomNameOverride {
@@ -488,4 +492,101 @@ export interface McExploreRecent {
 export interface McExploreNav {
   kind: string;
   id: string;
+}
+
+export interface McLiveSummary {
+  ok: boolean;
+  state?: string;
+  detail?: string;
+  clock?: string;
+  home_score?: number;
+  away_score?: number;
+  home_winner?: boolean;
+  away_winner?: boolean;
+  events?: McEvent[];
+  home_id?: string;
+  away_id?: string;
+}
+
+export interface McLiveDetail {
+  event_id: string;
+  comp: string;
+  state: string;
+  detail: string;
+  clock: string;
+  home_score: number;
+  away_score: number;
+  home_winner: boolean;
+  away_winner: boolean;
+  events: McEvent[];
+  updated_ms: number;
+  final_ms: number;
+  retrying: boolean;
+  error: string;
+}
+
+export interface McFeedManifest {
+  version?: string;
+  generated_at_utc?: string;
+  generated_at_cst?: string;
+  snapshot?: string;
+  sha256?: string;
+  size?: number;
+  note?: string;
+}
+
+export interface McFeedSnapshot {
+  version?: string;
+  generated_at_utc?: string;
+  generated_at_cst?: string;
+  matches?: Record<string, McMatch>;
+  standings?: Record<string, McStandingRow[]>;
+  timelines?: Record<string, McEvent[]>;
+}
+
+export interface McCareerSeason {
+  season?: string;
+  club?: string;
+  club_id?: string;
+  appearances?: number;
+  goals?: number;
+  assists?: number;
+  yellow?: number;
+  red?: number;
+  value?: number;
+  value_date?: string;
+  is_current?: boolean;
+}
+
+export interface McCareerPlayer {
+  name?: string;
+  seasons?: McCareerSeason[];
+  source?: string;
+}
+
+export interface McCareerFile {
+  generated_at?: string;
+  source?: string;
+  players?: Record<string, McCareerPlayer>;
+}
+
+export interface McRadarAxis {
+  key: string;
+  label: string;
+  value: number;
+  raw: string;
+}
+
+export interface McRadarData {
+  axes: McRadarAxis[];
+  note: string;
+  accent: string;
+}
+
+export interface McWeatherInfo {
+  temp: number;
+  rain: number;
+  wind: number;
+  code: number;
+  time: string;
 }

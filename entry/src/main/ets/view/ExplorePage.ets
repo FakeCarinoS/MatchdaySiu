@@ -9,6 +9,7 @@ import {
   McExploreRecent,
   McHonor,
   McMatch,
+  McRadarData,
   McTransfer,
 } from '../model/Types';
 import { compLabel, money, posLabel, t } from '../common/I18n';
@@ -27,6 +28,13 @@ import { sharePlainText } from '../service/Share';
 import { McLottie } from '../common/LottieView';
 import { McActionButton } from '../common/McActionButton';
 import { confirmFeedback, tapFeedback } from '../common/Haptic';
+import { PlayerInsight } from './PlayerInsight';
+import { RadarChart } from '../common/RadarChart';
+import { RadarCompareChart } from '../common/RadarCompareChart';
+import { DataStatusBar } from '../common/DataStatusBar';
+import { FirstHint } from '../common/FirstHint';
+import { refreshEverything } from '../service/RefreshAll';
+import { clubRadar, playerRadar } from '../model/Radar';
 
 const TAB_ALL: string = 'all';
 const TAB_PLAYER: string = 'player';
@@ -92,12 +100,18 @@ export struct ExplorePage {
   @Local compareOtherId: string = '';
   @Local comparePickOpen: boolean = false;
   @Local comparePickQuery: string = '';
+  @Local compareRadarMode: string = 'overlay';
   @Local clubTransfersOpen: boolean = false;
   @Local fuzzyActive: boolean = false;
   @Local rowMenuOpen: boolean = false;
   @Local rowMenuKind: string = '';
   @Local rowMenuId: string = '';
   @Local playerHeadExpanded: boolean = false;
+  @Local pulling: boolean = false;
+  private searchTimer: number = -1;
+  private exploreScroller: Scroller = new Scroller();
+  private detailScroller: Scroller = new Scroller();
+  private radarCache: Map<string, McRadarData> = new Map<string, McRadarData>();
 
   private playerMap: Map<string, McExplorePlayer> = new Map<string, McExplorePlayer>();
   private coachMap: Map<string, McExploreCoach> = new Map<string, McExploreCoach>();
@@ -116,6 +130,74 @@ export struct ExplorePage {
     this.restoreExploreState();
     this.reloadData();
     this.consumePending();
+    if (this.s.exploreScroll > 0) {
+      setTimeout(() => {
+        this.exploreScroller.scrollTo({ xOffset: 0, yOffset: this.s.exploreScroll });
+      }, 120);
+    }
+  }
+
+  aboutToDisappear(): void {
+    this.persistExploreState();
+    this.s.exploreSheetOpen = false;
+    this.rowMenuOpen = false;
+    this.s.exploreRowMenuOpen = false;
+    this.s.exploreScroll = this.exploreScroller.currentOffset().yOffset;
+    if (this.searchTimer !== -1) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = -1;
+    }
+  }
+
+  @Monitor('detailOpen')
+  onDetailOpenChanged(): void {
+    this.s.exploreSheetOpen = this.detailOpen;
+  }
+
+  @Monitor('s.closeSheetToken')
+  onBackCloseSheet(): void {
+    if (this.rowMenuOpen) {
+      this.closeRowMenu();
+      return;
+    }
+    if (this.compareOpen) {
+      this.closeCompare();
+      return;
+    }
+    if (this.detailOpen) {
+      this.closeDetail();
+      this.s.exploreSheetOpen = false;
+    }
+  }
+
+  @Monitor('rowMenuOpen')
+  onRowMenuChanged(): void {
+    this.s.exploreRowMenuOpen = this.rowMenuOpen;
+  }
+
+  private hasActiveFilters(): boolean {
+    return this.posFilter.length > 0 || this.subPosFilter.length > 0
+      || this.leagueFilter.length > 0 || this.playerSort !== 'value';
+  }
+
+  private resetFilters(): void {
+    this.posFilter = '';
+    this.subPosFilter = '';
+    this.leagueFilter = '';
+    this.playerSort = 'value';
+    this.visibleCount = 30;
+    this.persistExploreState();
+    this.applyFilters();
+    tapFeedback();
+  }
+
+  private doRefresh(): void {
+    refreshEverything().then((message: string) => {
+      this.pulling = false;
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    }).catch(() => {
+      this.pulling = false;
+    });
   }
 
   private restoreExploreState(): void {
@@ -435,7 +517,24 @@ export struct ExplorePage {
     this.query = value;
     this.visibleCount = 30;
     this.persistExploreState();
+    if (this.searchTimer !== -1) {
+      clearTimeout(this.searchTimer);
+    }
+    this.searchTimer = setTimeout(() => {
+      this.searchTimer = -1;
+      this.applyFilters();
+    }, 160);
+  }
+
+  private submitQuery(): void {
+    if (this.searchTimer !== -1) {
+      clearTimeout(this.searchTimer);
+      this.searchTimer = -1;
+    }
     this.applyFilters();
+    if (this.query.trim().length > 0) {
+      this.s.addSearchHistory(this.query.trim());
+    }
   }
 
   private setPosFilter(value: string): void {
@@ -544,6 +643,10 @@ export struct ExplorePage {
 
   private openRowMenu(kind: string, id: string): void {
     this.lastRowLongPressAt = Date.now();
+    if (this.detailOpen) {
+      this.detailOpen = false;
+      this.s.exploreSheetOpen = false;
+    }
     this.rowMenuKind = kind;
     this.rowMenuId = id;
     this.rowMenuOpen = true;
@@ -553,11 +656,12 @@ export struct ExplorePage {
     if (Date.now() - this.lastRowLongPressAt < 450) {
       return;
     }
-    this.openEntity(kind, id, false);
+    this.openEntity(kind, id, true);
   }
 
   private closeRowMenu(): void {
     this.rowMenuOpen = false;
+    this.s.exploreRowMenuOpen = false;
   }
 
   private rowMenuEntityName(): string {
@@ -801,9 +905,16 @@ export struct ExplorePage {
       next.push(current);
       this.detailStack = next;
     }
+    const wasOpen = this.detailOpen;
     this.detailKind = kind;
     this.detailId = id;
     this.detailOpen = true;
+    this.s.exploreSheetOpen = true;
+    if (wasOpen) {
+      setTimeout(() => {
+        this.detailScroller.scrollEdge(Edge.Top);
+      }, 40);
+    }
     this.renameOpen = false;
     this.honorsOpen = false;
     this.compareOpen = false;
@@ -839,6 +950,7 @@ export struct ExplorePage {
 
   private closeDetail(): void {
     this.detailOpen = false;
+    this.s.exploreSheetOpen = false;
     this.detailStack = [];
     this.renameOpen = false;
     this.compareOpen = false;
@@ -1146,6 +1258,7 @@ export struct ExplorePage {
     if (!this.playerMap.has(playerId)) {
       return;
     }
+    this.compareRadarMode = 'overlay';
     this.compareBaseId = playerId;
     this.compareOtherId = '';
     this.comparePickQuery = '';
@@ -1157,6 +1270,7 @@ export struct ExplorePage {
     this.compareOpen = false;
     this.comparePickOpen = false;
     this.comparePickQuery = '';
+    this.compareRadarMode = 'overlay';
   }
 
   private compareBase(): McExplorePlayer | undefined {
@@ -1165,6 +1279,53 @@ export struct ExplorePage {
 
   private compareOther(): McExplorePlayer | undefined {
     return this.playerMap.get(this.compareOtherId);
+  }
+
+  private radarOf(item: McExplorePlayer): McRadarData {
+    const key = `${item.id}|${item.goals}|${item.assists}|${item.appearances}|${item.starts}|${item.value}|${this.s.dataVersion}|${this.s.lang}`;
+    const hit = this.radarCache.get(key);
+    if (hit !== undefined) {
+      return hit;
+    }
+    const data = playerRadar(this.s, item);
+    if (this.radarCache.size > 12) {
+      this.radarCache.clear();
+    }
+    this.radarCache.set(key, data);
+    return data;
+  }
+
+  private compareRadarFor(isBase: boolean): McRadarData {
+    const item = isBase ? this.compareBase() : this.compareOther();
+    if (item === undefined || !item.hasSeason) {
+      return { axes: [], note: '', accent: '' };
+    }
+    return this.radarOf(item);
+  }
+
+  private compareRadarLabel(isBase: boolean): string {
+    const item = isBase ? this.compareBase() : this.compareOther();
+    if (item === undefined) {
+      return '';
+    }
+    return this.s.playerName(item.id, item.rawName);
+  }
+
+  private compareRadarSignature(): string {
+    const a = this.compareBase();
+    const b = this.compareOther();
+    const av = this.compareRadarFor(true);
+    const bv = this.compareRadarFor(false);
+    const aStr = `${a?.id ?? ''}|${a?.goals ?? 0}|${a?.assists ?? 0}|${a?.appearances ?? 0}|${a?.value ?? 0}`;
+    const bStr = `${b?.id ?? ''}|${b?.goals ?? 0}|${b?.assists ?? 0}|${b?.appearances ?? 0}|${b?.value ?? 0}`;
+    let axesStr = '';
+    for (let i = 0; i < av.axes.length; i++) {
+      axesStr += `${av.axes[i].value}`;
+    }
+    for (let i = 0; i < bv.axes.length; i++) {
+      axesStr += `-${bv.axes[i].value}`;
+    }
+    return `${aStr}|${bStr}|${axesStr}|${this.compareRadarMode}|${this.s.theme}|${this.s.dataVersion}`;
   }
 
   private comparePickChange(value: string): void {
@@ -1499,6 +1660,24 @@ export struct ExplorePage {
   }
 
   @Builder
+  rowMoreButton(kind: string, id: string) {
+    Text('⋯')
+      .width(30)
+      .height(36)
+      .fontSize(17)
+      .fontWeight(FontWeight.Bold)
+      .fontColor(this.p().muted)
+      .textAlign(TextAlign.Center)
+      .borderRadius(10)
+      .accessibilityGroup(true)
+      .accessibilityText(t('更多操作', 'More actions'))
+      .accessibilityLevel('yes')
+      .onClick(() => {
+        this.openRowMenu(kind, id);
+      })
+  }
+
+  @Builder
   playerRow(item: McExplorePlayer) {
     Row({ space: 10 }) {
       this.playerAvatar(item, 42)
@@ -1544,6 +1723,7 @@ export struct ExplorePage {
         }
       }
       .alignItems(HorizontalAlign.End)
+      this.rowMoreButton(TAB_PLAYER, item.id)
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
@@ -1591,6 +1771,7 @@ export struct ExplorePage {
           .fontSize(12)
           .fontColor(this.p().accent)
       }
+      this.rowMoreButton(TAB_COACH, item.id)
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
@@ -1653,6 +1834,7 @@ export struct ExplorePage {
         }
       }
       .alignItems(HorizontalAlign.End)
+      this.rowMoreButton(TAB_CLUB, item.id)
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
@@ -1720,6 +1902,9 @@ export struct ExplorePage {
         .onChange((value: string) => {
           this.onQuery(value);
         })
+        .onSubmit((enterKey: EnterKeyType) => {
+          this.submitQuery();
+        })
       if (this.query.length > 0) {
         Text('×')
           .fontSize(16)
@@ -1765,13 +1950,30 @@ export struct ExplorePage {
           Scroll() {
             Row({ space: 6 }) {
               ForEach(this.s.searchHistory, (term: string) => {
-                McChip({
-                  label: term,
-                  compactMode: true,
-                  onTap: () => {
-                    this.pickSearchTerm(term);
-                  },
-                })
+                Row({ space: 0 }) {
+                  Text(term)
+                    .fontSize(11)
+                    .fontColor(this.p().inkSoft)
+                    .padding({ left: 10, right: 4, top: 6, bottom: 6 })
+                    .onClick(() => {
+                      this.pickSearchTerm(term);
+                    })
+                  Text('×')
+                    .width(28)
+                    .height(28)
+                    .fontSize(13)
+                    .fontColor(this.p().muted)
+                    .textAlign(TextAlign.Center)
+                    .accessibilityGroup(true)
+                    .accessibilityText(`${t('删除', 'Remove')} ${term}`)
+                    .accessibilityLevel('yes')
+                    .onClick(() => {
+                      this.s.removeSearchHistory(term);
+                    })
+                }
+                .backgroundColor(this.p().chip)
+                .borderRadius(12)
+                .border({ width: 1, color: this.p().line })
               }, (term: string) => `hist-${term}`)
             }
           }
@@ -2524,6 +2726,22 @@ export struct ExplorePage {
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
+  private clubRadarData(): McRadarData {
+    const club = this.detailClub();
+    if (club === undefined) {
+      return { axes: [], note: '', accent: '' };
+    }
+    return clubRadar(this.s, club.id);
+  }
+
+  private clubRadarSig(): string {
+    const club = this.detailClub();
+    if (club === undefined) {
+      return '';
+    }
+    return `${club.id}|${club.marketValue}|${this.s.dataVersion}|${this.s.liveAtMs}`;
+  }
+
   @Builder
   playerDetail() {
     if (this.detailPlayer() !== undefined) {
@@ -2580,6 +2798,12 @@ export struct ExplorePage {
           Text(t('身价', 'Market value'))
             .fontSize(9)
             .fontColor(this.p().muted)
+          if (item.value > 0) {
+            Text(this.s.cnyText(item.value))
+              .fontSize(8)
+              .fontColor(this.p().muted)
+              .maxLines(1)
+          }
         }
         .alignItems(HorizontalAlign.End)
       }
@@ -2655,6 +2879,8 @@ export struct ExplorePage {
         .borderRadius(14)
         .border({ width: 1, color: this.s.edgeColor() })
       }
+
+      PlayerInsight({ player: item })
 
       if (this.renameOpen) {
         this.renameCard()
@@ -2785,7 +3011,7 @@ export struct ExplorePage {
             .fontColor(this.p().ink)
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(`${compLabel(item.league)}${this.clubProfile(item.clubId).stadium !== undefined ? ` · ${this.clubProfile(item.clubId).stadium}` : ''}`)
+          Text(`${compLabel(item.league)}${this.clubProfile(item.clubId).stadium !== undefined ? ` · ${this.s.stadiumName(this.clubProfile(item.clubId).stadium ?? '')}` : ''}`)
             .fontSize(10)
             .fontColor(this.p().muted)
             .maxLines(1)
@@ -2984,6 +3210,26 @@ export struct ExplorePage {
       .backgroundColor(this.s.surface())
       .borderRadius(14)
       .border({ width: 1, color: this.s.edgeColor() })
+
+      Column({ space: 8 }) {
+        Row() {
+          Text(t('俱乐部六维画像', 'Club radar'))
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().ink)
+          Blank()
+          Text(compLabel(item.league))
+            .fontSize(9)
+            .fontColor(this.p().muted)
+        }
+        .width('100%')
+        RadarChart({ radar: this.clubRadarData(), signature: this.clubRadarSig() })
+      }
+      .width('100%')
+      .padding(12)
+      .backgroundColor(this.s.surfaceSoft())
+      .borderRadius(14)
+      .border({ width: 1, color: this.p().line })
 
       if (item.id !== this.s.homeId && this.homeClub() !== undefined) {
         this.sectionHead(t('与主队对比', 'Compared with your club'), '', () => {
@@ -3489,6 +3735,60 @@ export struct ExplorePage {
   }
 
   @Builder
+  compareRadarCard() {
+    if (this.compareBase() !== undefined && this.compareOther() !== undefined) {
+      Column({ space: 8 }) {
+        Row({ space: 6 }) {
+          Text(t('六维雷达对比', 'Radar comparison'))
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().ink)
+          Blank()
+          McChip({
+            label: t('叠加', 'Overlay'),
+            active: this.compareRadarMode === 'overlay',
+            compactMode: true,
+            onTap: () => {
+              this.compareRadarMode = 'overlay';
+            },
+          })
+          McChip({
+            label: t('差值', 'Delta'),
+            active: this.compareRadarMode === 'diff',
+            compactMode: true,
+            onTap: () => {
+              this.compareRadarMode = 'diff';
+            },
+          })
+        }
+        .width('100%')
+        if ((this.compareBase()?.hasSeason ?? false) && (this.compareOther()?.hasSeason ?? false)) {
+          RadarCompareChart({
+            radarA: this.compareRadarFor(true),
+            radarB: this.compareRadarFor(false),
+            labelA: this.compareRadarLabel(true),
+            labelB: this.compareRadarLabel(false),
+            mode: this.compareRadarMode,
+            signature: this.compareRadarSignature(),
+          })
+        } else {
+          Text(t('至少一名球员暂无本赛季数据，无法生成雷达叠加图。',
+            'At least one player has no season stats, so the radar overlay is unavailable.'))
+            .fontSize(10)
+            .fontColor(this.p().muted)
+            .width('100%')
+            .padding({ top: 6, bottom: 6 })
+        }
+      }
+      .width('100%')
+      .padding(12)
+      .backgroundColor(this.s.surfaceSoft())
+      .borderRadius(14)
+      .border({ width: 1, color: this.p().line })
+    }
+  }
+
+  @Builder
   compareStats() {
     if (this.compareBase() !== undefined && this.compareOther() !== undefined) {
       Column() {
@@ -3588,6 +3888,7 @@ export struct ExplorePage {
                 })
               }
               .width('100%')
+              this.compareRadarCard()
               this.compareStats()
             } else {
               McActionButton({
@@ -3618,20 +3919,27 @@ export struct ExplorePage {
   @Builder
   detailSheet() {
     if (this.compareOpen) {
-      this.compareDetail()
+      ForEach([`${this.compareBaseId}|${this.compareOtherId}|${this.comparePickOpen}`], (compareKey: string) => {
+        this.compareDetail()
+      }, (compareKey: string) => compareKey)
     } else {
       Column({ space: 8 }) {
         this.detailHeader()
-        Scroll() {
+        Scroll(this.detailScroller) {
           Column({ space: 10 }) {
-            if (this.detailKind === TAB_PLAYER) {
-              this.playerDetail()
-            } else if (this.detailKind === TAB_COACH) {
-              this.coachDetail()
-            } else if (this.detailKind === TAB_CLUB) {
-              this.clubDetail()
-            }
-            Blank().height(12)
+            ForEach([`${this.detailKind}:${this.detailId}`], (entityKey: string) => {
+              Column({ space: 10 }) {
+                if (this.detailKind === TAB_PLAYER) {
+                  this.playerDetail()
+                } else if (this.detailKind === TAB_COACH) {
+                  this.coachDetail()
+                } else if (this.detailKind === TAB_CLUB) {
+                  this.clubDetail()
+                }
+                Blank().height(12)
+              }
+              .width('100%')
+            }, (entityKey: string) => entityKey)
           }
           .width('100%')
           .padding({ left: 16, right: 16, bottom: 12 })
@@ -3649,7 +3957,8 @@ export struct ExplorePage {
 
   build() {
     Stack({ alignContent: Alignment.Bottom }) {
-      Scroll() {
+      Refresh({ refreshing: $$this.pulling }) {
+      Scroll(this.exploreScroller) {
         Column({ space: 10 }) {
           Column({ space: 3 }) {
             Text(t('探索', 'Explore'))
@@ -3665,8 +3974,30 @@ export struct ExplorePage {
           .alignItems(HorizontalAlign.Start)
           .width('100%')
 
+          DataStatusBar()
+          FirstHint({ hintId: 'explore', text: t('提示：长按或点击行尾「⋯」可关注、复制名字、分享；球员对比支持雷达叠加', 'Tip: long-press or tap "⋯" to follow, copy or share; comparisons include a radar overlay') })
+
           this.searchBox()
           this.tabRow()
+          if (this.hasActiveFilters()) {
+            Row({ space: 6 }) {
+              Text(t('已启用筛选', 'Filters active'))
+                .fontSize(10)
+                .fontColor(this.p().muted)
+              Blank()
+              Text(t('重置筛选', 'Reset filters'))
+                .fontSize(10.5)
+                .fontColor(this.p().accent)
+                .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+                .constraintSize({ minHeight: 32 })
+                .backgroundColor(this.p().accentSoft)
+                .borderRadius(10)
+                .onClick(() => {
+                  this.resetFilters();
+                })
+            }
+            .width('100%')
+          }
 
           if (this.query.length === 0 && this.tab !== TAB_FOLLOW) {
             this.searchHints()
@@ -3706,9 +4037,16 @@ export struct ExplorePage {
         if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
           this.s.noteScrollStart();
         }
+        this.s.exploreScroll = this.exploreScroller.currentOffset().yOffset;
       })
       .onScrollStop(() => {
         this.s.noteScrollStop();
+      })
+      .width('100%')
+      .height('100%')
+      }
+      .onRefreshing(() => {
+        this.doRefresh();
       })
       .width('100%')
       .height('100%')
@@ -3720,10 +4058,12 @@ export struct ExplorePage {
     .width('100%')
     .height('100%')
     .bindSheet($$this.detailOpen, this.detailSheet(), {
-      height: SheetSize.LARGE,
+      height: SheetSize.MEDIUM,
+      detents: [SheetSize.MEDIUM, SheetSize.LARGE],
       dragBar: true,
       showClose: false,
-      backgroundColor: this.p().bg,
+      backgroundColor: this.s.surface(),
+      preferType: SheetType.BOTTOM,
     })
   }
 }

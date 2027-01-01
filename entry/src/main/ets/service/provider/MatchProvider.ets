@@ -1,4 +1,4 @@
-import { McMatch, McNewsItem, McStandingRow } from '../../model/Types';
+import { McLiveSummary, McMatch, McNewsItem, McStandingRow } from '../../model/Types';
 
 export interface ProviderLeague {
   key: string;
@@ -22,6 +22,8 @@ export interface MatchProvider {
   fetchStandings(league: ProviderLeague, existingCount: number): Promise<StandingsFetchResult>;
 
   fetchNews(homeId: string, leagueKey: string, leagueSlug: string, limit: number): Promise<McNewsItem[]>;
+
+  fetchSummary(league: ProviderLeague, eventId: string): Promise<McLiveSummary>;
 
   abort(): void;
 }

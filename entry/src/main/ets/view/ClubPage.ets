@@ -19,6 +19,33 @@ export struct ClubPage {
     return club?.honors ?? [];
   }
 
+  private officialName(): string {
+    const profile = this.s.club(this.s.homeId)?.profile;
+    const raw = profile?.official_name ?? '';
+    if (raw.length === 0) {
+      return '-';
+    }
+    const local = this.s.clubName(raw);
+    if (this.s.resolvedLang() === 'zh' && local === raw) {
+      return this.s.displayName(this.s.homeId);
+    }
+    return local;
+  }
+
+  private countryCity(): string {
+    const profile = this.s.club(this.s.homeId)?.profile;
+    const country = this.s.countryName(profile?.country ?? '');
+    const city = this.s.cityName(profile?.city ?? '');
+    return `${country.length > 0 ? country : '-'} · ${city.length > 0 ? city : '-'}`;
+  }
+
+  private stadiumText(): string {
+    const profile = this.s.club(this.s.homeId)?.profile;
+    const raw = profile?.stadium ?? '';
+    const name = raw.length > 0 ? this.s.stadiumName(raw) : '-';
+    return `${name} (${profile?.capacity ?? 0})`;
+  }
+
   @Builder
   infoRow(label: string, value: string) {
     Row() {
@@ -84,7 +111,7 @@ export struct ClubPage {
               .fontSize(22)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.p().ink)
-            Text(this.s.club(this.s.homeId)?.profile?.official_name ?? '')
+            Text(this.officialName() === '-' ? '' : this.officialName())
               .fontSize(10)
               .fontColor(this.p().muted)
             Row({ space: 6 }) {
@@ -111,9 +138,9 @@ export struct ClubPage {
             .fontColor(this.p().ink)
             .width('100%')
             .padding({ bottom: 6 })
-          this.infoRow(t('全称', 'Official name'), this.s.club(this.s.homeId)?.profile?.official_name ?? '-')
-          this.infoRow(t('国家 / 城市', 'Country / city'), `${this.s.club(this.s.homeId)?.profile?.country ?? '-'} · ${this.s.club(this.s.homeId)?.profile?.city ?? '-'}`)
-          this.infoRow(t('主场', 'Stadium'), `${this.s.club(this.s.homeId)?.profile?.stadium ?? '-'} (${this.s.club(this.s.homeId)?.profile?.capacity ?? 0})`)
+          this.infoRow(t('全称', 'Official name'), this.officialName())
+          this.infoRow(t('国家 / 城市', 'Country / city'), this.countryCity())
+          this.infoRow(t('主场', 'Stadium'), this.stadiumText())
           this.infoRow(t('主教练', 'Coach'),
             this.s.coachName(this.s.club(this.s.homeId)?.profile?.coach?.id ?? '',
               this.s.club(this.s.homeId)?.profile?.coach?.name ?? '-'))

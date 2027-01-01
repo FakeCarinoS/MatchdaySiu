@@ -1,6 +1,6 @@
 import { http } from '@kit.NetworkKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { McMatch, McNewsItem, McStandingRow } from '../../model/Types';
+import { McEvent, McLiveSummary, McMatch, McNewsItem, McStandingRow } from '../../model/Types';
 import { FixtureFetchResult, MatchProvider, ProviderLeague, StandingsFetchResult } from './MatchProvider';
 
 const DOMAIN: number = 0xA0020;
@@ -19,10 +19,56 @@ interface ProviderBase {
 interface EspnStatusType {
   state?: string;
   detail?: string;
+  shortDetail?: string;
+  description?: string;
 }
 
 interface EspnStatus {
   type?: EspnStatusType;
+  displayClock?: string;
+}
+
+interface EspnAthlete {
+  id?: string;
+  displayName?: string;
+  shortName?: string;
+}
+
+interface EspnSummaryParticipant {
+  athlete?: EspnAthlete;
+  type?: string;
+}
+
+interface EspnKeyEventType {
+  type?: string;
+  text?: string;
+}
+
+interface EspnEventClock {
+  displayValue?: string;
+}
+
+interface EspnKeyEvent {
+  id?: string;
+  type?: EspnKeyEventType;
+  clock?: EspnEventClock;
+  team?: EspnTeam;
+  participants?: EspnSummaryParticipant[];
+  text?: string;
+}
+
+interface EspnHeaderCompetition {
+  status?: EspnStatus;
+  competitors?: EspnCompetitor[];
+}
+
+interface EspnSummaryHeader {
+  competitions?: EspnHeaderCompetition[];
+}
+
+interface EspnSummary {
+  header?: EspnSummaryHeader;
+  keyEvents?: EspnKeyEvent[];
 }
 
 interface EspnTeam {
@@ -255,6 +301,143 @@ function patchFrom(comp: string, event: EspnEvent): McMatch | undefined {
   };
 }
 
+function eventKind(typeValue: string, textValue: string): string {
+  const raw = `${typeValue} ${textValue}`.toLowerCase();
+  if (raw.indexOf('substitution') >= 0 || raw.indexOf('replaces') >= 0) {
+    return 'sub';
+  }
+  if (raw.indexOf('own goal') >= 0 || raw.indexOf('own-goal') >= 0) {
+    return 'own_goal';
+  }
+  if (raw.indexOf('goal') >= 0) {
+    if (raw.indexOf('penalty') >= 0 || raw.indexOf('pen ') >= 0) {
+      return 'penalty';
+    }
+    return 'goal';
+  }
+  if (raw.indexOf('second yellow') >= 0 || raw.indexOf('two yellow') >= 0) {
+    return 'yellow_red';
+  }
+  if (raw.indexOf('yellow') >= 0) {
+    return 'yellow';
+  }
+  if (raw.indexOf('red') >= 0) {
+    return 'red';
+  }
+  return '';
+}
+
+function parseSummaryEvents(events: EspnKeyEvent[], homeId: string, awayId: string): McEvent[] {
+  const out: McEvent[] = [];
+  let homeScore = 0;
+  let awayScore = 0;
+  for (let i = 0; i < events.length; i++) {
+    const ev = events[i];
+    const rawType = ev.type?.type ?? '';
+    const typeText = ev.type?.text ?? '';
+    const text = ev.text ?? '';
+    const kind = eventKind(rawType, `${typeText} ${text}`);
+    if (kind.length === 0) {
+      continue;
+    }
+    const teamId = ev.team?.id ?? '';
+    const side = teamId === homeId && homeId.length > 0 ? 'home' : (teamId === awayId && awayId.length > 0 ? 'away' : '');
+    const parts = ev.participants ?? [];
+    const firstId = parts.length > 0 ? (parts[0].athlete?.id ?? '') : '';
+    const secondId = parts.length > 1 ? (parts[1].athlete?.id ?? '') : '';
+    const first = parts.length > 0 ? (parts[0].athlete?.displayName ?? parts[0].athlete?.shortName ?? '') : '';
+    const second = parts.length > 1 ? (parts[1].athlete?.displayName ?? parts[1].athlete?.shortName ?? '') : '';
+    let scoreAfter = '';
+    if (kind === 'goal' || kind === 'penalty' || kind === 'own_goal') {
+      if (kind === 'own_goal') {
+        if (side === 'home') {
+          awayScore += 1;
+        } else if (side === 'away') {
+          homeScore += 1;
+        }
+      } else {
+        if (side === 'home') {
+          homeScore += 1;
+        } else if (side === 'away') {
+          awayScore += 1;
+        }
+      }
+      scoreAfter = `${homeScore}:${awayScore}`;
+    }
+    out.push({
+      id: ev.id ?? `ev-${i}`,
+      kind: kind,
+      minute: ev.clock?.displayValue ?? '',
+      side: side,
+      player: first,
+      player_id: firstId,
+      assist: second,
+      assist_id: secondId,
+      score_after: scoreAfter,
+      raw_type: rawType,
+    });
+  }
+  return out;
+}
+
+function parseSummary(payload: string): McLiveSummary {
+  const failed: McLiveSummary = { ok: false, events: [] };
+  if (payload.length === 0) {
+    return failed;
+  }
+  let data: EspnSummary = {};
+  try {
+    data = JSON.parse(payload) as EspnSummary;
+  } catch (error) {
+    return failed;
+  }
+  const comps = data.header?.competitions ?? [];
+  if (comps.length === 0) {
+    return failed;
+  }
+  const comp = comps[0];
+  const status = comp.status;
+  const state = status?.type?.state ?? '';
+  if (state !== 'pre' && state !== 'in' && state !== 'post') {
+    return failed;
+  }
+  const competitors = comp.competitors ?? [];
+  let homeId = '';
+  let awayId = '';
+  let homeScore = 0;
+  let awayScore = 0;
+  let homeWinner = false;
+  let awayWinner = false;
+  for (let i = 0; i < competitors.length; i++) {
+    const side = competitors[i];
+    if (side.homeAway === 'home') {
+      homeId = side.team?.id ?? '';
+      homeScore = scoreOf(side.score);
+      homeWinner = side.winner ?? false;
+    } else if (side.homeAway === 'away') {
+      awayId = side.team?.id ?? '';
+      awayScore = scoreOf(side.score);
+      awayWinner = side.winner ?? false;
+    }
+  }
+  const detail = status?.type?.detail ?? status?.type?.shortDetail ?? '';
+  const clock = status?.displayClock ?? '';
+  const events = parseSummaryEvents(data.keyEvents ?? [], homeId, awayId);
+  return {
+    ok: true,
+    state: state,
+    detail: detail,
+    clock: clock,
+    home_score: state === 'pre' ? 0 : homeScore,
+    away_score: state === 'pre' ? 0 : awayScore,
+    home_winner: homeWinner,
+    away_winner: awayWinner,
+    events: events,
+    home_id: homeId,
+    away_id: awayId,
+  };
+}
+
 function statValue(stats: EspnStat[], name: string): number {
   for (let i = 0; i < stats.length; i++) {
     if ((stats[i].name ?? '') === name) {
@@ -464,5 +647,20 @@ export class EspnProvider implements MatchProvider {
       }
     }
     return [];
+  }
+
+  async fetchSummary(league: ProviderLeague, eventId: string): Promise<McLiveSummary> {
+    if (eventId.length === 0) {
+      return { ok: false, events: [] };
+    }
+    for (let b = 0; b < this.bases.length; b++) {
+      const base = this.bases[b];
+      const text = await getJson(`${base.site}/${league.slug}/summary?event=${eventId}`);
+      const summary = parseSummary(text);
+      if (summary.ok) {
+        return summary;
+      }
+    }
+    return { ok: false, events: [] };
   }
 }

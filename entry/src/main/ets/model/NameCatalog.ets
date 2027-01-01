@@ -250,3 +250,45 @@ export function clubNameFrom(raw: string, zhNames: McZhNamesFile, isZh: boolean)
   const alias = (zhNames.aliases ?? {})[key];
   return alias === undefined ? raw : alias;
 }
+
+export function countryNameFrom(raw: string, zhNames: McZhNamesFile, isZh: boolean): string {
+  if (!isZh || raw.length === 0) {
+    return raw;
+  }
+  const key = nameKey(raw);
+  const hit = (zhNames.countries ?? {})[key];
+  if (hit !== undefined && hit.length > 0) {
+    return hit;
+  }
+  const alias = (zhNames.aliases ?? {})[key];
+  return alias === undefined ? raw : alias;
+}
+
+export function stadiumNameFrom(raw: string, zhNames: McZhNamesFile, isZh: boolean): string {
+  if (!isZh || raw.length === 0) {
+    return raw;
+  }
+  const key = nameKey(raw);
+  const hit = (zhNames.stadiums ?? {})[key];
+  if (hit !== undefined && hit.length > 0) {
+    return hit;
+  }
+  return raw;
+}
+
+export function cleanCityText(raw: string): string {
+  let value = raw.trim();
+  let i = 0;
+  while (i < value.length) {
+    const ch = value.charAt(i);
+    if (ch >= '0' && ch <= '9' || ch === ' ' || ch === '-' || ch === ',') {
+      i++;
+    } else {
+      break;
+    }
+  }
+  if (i > 0 && i < value.length) {
+    value = value.substring(i).trim();
+  }
+  return value;
+}

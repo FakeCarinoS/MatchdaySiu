@@ -44,6 +44,13 @@ export interface McSettingsTarget {
   fontScale: number;
   homeId: string;
   bgUri: string;
+  feedDay: string;
+  feedVersion: string;
+  feedAt: string;
+  feedAtMs: number;
+  eurCnyRate: number;
+  eurCnyDate: string;
+  seenHints: string[];
 
   refreshWallAccent(uri: string): void;
 
@@ -165,6 +172,16 @@ export function applyStoredSettings(target: McSettingsTarget, text: string): voi
     const rawProvider = str(map['provider'], 'auto');
     target.provider = rawProvider === 'espn_mirror' ? 'auto' : rawProvider;
     target.mirror = str(map['mirror'], '');
+    target.feedDay = str(map['feedDay'], '');
+    target.feedVersion = str(map['feedVersion'], '');
+    target.feedAt = str(map['feedAt'], '');
+    const feedMs = num(map['feedAtMs'], 0);
+    target.feedAtMs = Number.isNaN(feedMs) ? 0 : feedMs;
+    const fxRate = num(map['eurCnyRate'], 7.8);
+    target.eurCnyRate = Number.isNaN(fxRate) || fxRate < 1 || fxRate > 20 ? 7.8 : fxRate;
+    target.eurCnyDate = str(map['eurCnyDate'], '');
+    const hintRaw = str(map['seenHints'], '');
+    target.seenHints = hintRaw.length > 0 ? hintRaw.split('|') : [];
     const readRaw = str(map['readNews'], '');
     target.readNews = readRaw.length > 0 ? readRaw.split('|') : [];
     const scale = num(map['fontScale'], 1);
@@ -216,6 +233,13 @@ export function serializeSettings(target: McSettingsTarget): string {
     'refreshMinutes': target.refreshMinutes,
     'provider': target.provider,
     'mirror': target.mirror,
+    'feedDay': target.feedDay,
+    'feedVersion': target.feedVersion,
+    'feedAt': target.feedAt,
+    'feedAtMs': `${target.feedAtMs}`,
+    'eurCnyRate': `${target.eurCnyRate}`,
+    'eurCnyDate': target.eurCnyDate,
+    'seenHints': target.seenHints.join('|'),
     'readNews': target.readNews.join('|'),
     'fontScale': `${target.fontScale}`,
   };
@@ -268,4 +292,11 @@ export function resetAllSettingsFields(target: McResetTarget, defaultHomeId: str
   target.avatarUri = '';
   target.avatarPreset = '';
   target.homeId = defaultHomeId;
+  target.feedDay = '';
+  target.feedVersion = '';
+  target.feedAt = '';
+  target.feedAtMs = 0;
+  target.eurCnyRate = 7.8;
+  target.eurCnyDate = '';
+  target.seenHints = [];
 }

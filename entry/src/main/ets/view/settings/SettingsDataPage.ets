@@ -35,6 +35,9 @@ export struct SettingsDataPage {
     if (key === 'live') {
       return t('联网缓存 live.json', 'Live cache (live.json)');
     }
+    if (key === 'feed') {
+      return t('每日快照 feed.json', 'Daily snapshot (feed.json)');
+    }
     if (key === 'background') {
       return t('自定义背景图', 'Custom background');
     }

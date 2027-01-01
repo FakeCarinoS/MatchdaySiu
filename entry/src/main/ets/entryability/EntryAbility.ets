@@ -113,18 +113,38 @@ export default class EntryAbility extends UIAbility {
       }
       return;
     }
+    let entityKind = '';
+    let entityId = '';
     if (path === 'explore' || path === 'player' || path === 'club' || path === 'coach') {
-      let kind = path === 'explore' ? this.decodeSafe(this.queryParam(uri, 'kind')) : path;
-      const entityId = this.decodeSafe(this.queryParam(uri, 'id'));
-      if (kind === 'players') {
-        kind = 'player';
-      } else if (kind === 'clubs') {
-        kind = 'club';
-      } else if (kind === 'coaches') {
-        kind = 'coach';
+      entityKind = path === 'explore' ? this.decodeSafe(this.queryParam(uri, 'kind')) : path;
+      entityId = this.decodeSafe(this.queryParam(uri, 'id'));
+    } else if (path.startsWith('player/') || path.startsWith('club/')
+      || path.startsWith('coach/') || path.startsWith('explore/')) {
+      const slash = path.indexOf('/');
+      entityKind = path.substring(0, slash);
+      const rest = path.substring(slash + 1);
+      if (entityKind === 'explore') {
+        const sub = rest.indexOf('/');
+        if (sub > 0) {
+          entityKind = rest.substring(0, sub);
+          entityId = decodeURIComponent(rest.substring(sub + 1));
+        } else {
+          entityId = decodeURIComponent(rest);
+        }
+      } else {
+        entityId = decodeURIComponent(rest);
       }
-      if ((kind === 'player' || kind === 'club' || kind === 'coach') && entityId.length > 0) {
-        store().pendingExploreKind = kind;
+    }
+    if (entityKind.length > 0) {
+      if (entityKind === 'players') {
+        entityKind = 'player';
+      } else if (entityKind === 'clubs') {
+        entityKind = 'club';
+      } else if (entityKind === 'coaches') {
+        entityKind = 'coach';
+      }
+      if ((entityKind === 'player' || entityKind === 'club' || entityKind === 'coach') && entityId.length > 0) {
+        store().pendingExploreKind = entityKind;
         store().pendingExploreId = entityId;
         store().module = 'explore';
       }

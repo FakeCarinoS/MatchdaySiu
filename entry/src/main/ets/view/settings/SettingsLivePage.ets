@@ -4,6 +4,7 @@ import { t } from '../../common/I18n';
 import { McPalette } from '../../common/Theme';
 import { immersiveMaterial } from '../../common/Immersive';
 import { refreshLive, testLiveSource } from '../../service/Live';
+import { checkDailyFeed } from '../../service/DataFeed';
 import { McChip } from '../../common/McChip';
 import { McButton } from '../../common/McButton';
 
@@ -180,6 +181,37 @@ export struct SettingsLivePage {
           .layoutWeight(1)
       }
       .width('100%')
+
+      this.sectionTitle(t('每日快照更新', 'Daily snapshot update'),
+        t('每天首次启动自动检查公开快照，失败静默保留当前数据；也可在此手动检查并查看结果',
+          'Checks the public snapshot once per day on first launch; failures stay silent and keep current data'))
+      Row({ space: 8 }) {
+        McButton({
+          label: this.s.feedState === 'checking' ? t('检查中…', 'Checking…') : t('检查快照', 'Check snapshot'),
+          btnEnabled: this.s.feedState !== 'checking',
+          kind: 'ghost',
+          onTap: () => {
+            checkDailyFeed(false, true).then((result: string) => {
+              this.toast(this.s.feedMessage);
+            });
+          },
+        })
+        Text(this.s.feedMessage.length > 0 ? this.s.feedMessage : this.s.feedStampText())
+          .fontSize(10)
+          .fontColor(this.p().muted)
+          .layoutWeight(1)
+          .maxLines(3)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .width('100%')
+      Text(this.s.feedStampText())
+        .fontSize(9)
+        .fontColor(this.p().muted)
+        .width('100%')
+      Text(this.s.fxNote())
+        .fontSize(9)
+        .fontColor(this.p().muted)
+        .width('100%')
     }
     .width('100%')
     .padding(14)

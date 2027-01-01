@@ -53,12 +53,19 @@ import {
   CustomNameOverride,
   CustomNameOverrides,
   McCustomNameView,
+  McCareerFile,
+  McCareerPlayer,
+  McCareerSeason,
+  McFeedSnapshot,
+  McLiveDetail,
 } from './Types';
 import {
   canonicalNameFrom,
+  cleanCityText,
   cleanCustomDisplay,
   clubNameFrom,
   coachNameFrom,
+  countryNameFrom,
   customNameFor,
   listCustomNames,
   parseCustomNames,
@@ -67,6 +74,7 @@ import {
   nameKey,
   putCustomName,
   removeCustomName,
+  stadiumNameFrom,
 } from './NameCatalog';
 import { DOCK_MAX, DOCK_MIN, HOME_CARDS, MODULES, REFRESH_MAX_MINUTES, REFRESH_MIN_MINUTES } from './StoreConfig';
 
@@ -155,6 +163,35 @@ export class AppStore implements McResetTarget {
   @Trace liveAtMs: number = 0;
   @Trace liveNote: string = '';
   @Trace refreshing: boolean = false;
+  @Trace feedDay: string = '';
+  @Trace feedVersion: string = '';
+  @Trace feedAt: string = '';
+  @Trace feedAtMs: number = 0;
+  @Trace feedState: string = '';
+  @Trace feedFlash: boolean = false;
+  @Trace feedMessage: string = '';
+  @Trace eurCnyRate: number = 7.8;
+  @Trace eurCnyDate: string = '';
+  @Trace liveCenterDetail: McLiveDetail | undefined = undefined;
+  @Trace liveCenterTick: number = 0;
+  @Trace seenHints: string[] = [];
+  @Trace exploreSheetOpen: boolean = false;
+  @Trace exploreRowMenuOpen: boolean = false;
+  @Trace fixturesSheetOpen: boolean = false;
+  @Trace closeSheetToken: number = 0;
+  fixComp: string = 'all';
+  fixStatus: string = 'all';
+  fixFocus: string = 'all';
+  fixMonth: string = '';
+  fixConfirmedOnly: boolean = false;
+  fixViewMode: string = 'list';
+  fixPickedDate: string = '';
+  fixQuery: string = '';
+  fixScroll: number = 0;
+  standingsComp: string = '';
+  standingsNearOnly: boolean = false;
+  exploreScroll: number = 0;
+  homeScroll: number = 0;
   @Trace teamPicker: boolean = false;
   @Trace layout: string = 'compact';
   @Trace widthVp: number = 360;
@@ -181,6 +218,7 @@ export class AppStore implements McResetTarget {
   cardIndex: Record<string, McCardEntry> = {};
   names: McNamesFile = {};
   zhNames: McZhNamesFile = {};
+  careers: McCareerFile = {};
 
   private ctx?: common.UIAbilityContext;
   private prefs?: preferences.Preferences;
@@ -190,6 +228,7 @@ export class AppStore implements McResetTarget {
   private loadedMonths: Record<string, boolean> = {};
   private monthMatches: McMatch[] = [];
   private timelineData?: Record<string, McEvent[]>;
+  private feedTimelines: Record<string, McEvent[]> = {};
   private timelineLoading: boolean = false;
   private slimData: boolean = false;
   private exploreCacheKey: string = '';
@@ -232,6 +271,7 @@ export class AppStore implements McResetTarget {
       const preferred = this.snapshot.default_home_id ?? teams[0].team_id ?? '83';
       this.setHome(preferred);
     }
+    this.loadFeedCache();
     this.loadLiveCache();
     hilog.info(DOMAIN, 'matchday', 'init: base data ready');
     this.prefs = await this.prefsWithTimeout(context, 3000);
@@ -316,6 +356,11 @@ export class AppStore implements McResetTarget {
       this.newsFile = JSON.parse(this.readRaw(context, 'data/hotnews.json')) as McNewsFile;
     } catch (error) {
       this.newsFile = {};
+    }
+    try {
+      this.careers = JSON.parse(this.readRaw(context, 'data/player_careers.json')) as McCareerFile;
+    } catch (error) {
+      this.careers = {};
     }
     this.loadNews();
     this.dataVersion += 1;
@@ -532,9 +577,19 @@ export class AppStore implements McResetTarget {
   }
 
   timelineOf(m: McMatch): McEvent[] {
+    const key = `${m.competition ?? ''}:${m.event_id ?? ''}`;
+    if (m.timeline !== undefined && m.timeline.length > 0) {
+      return m.timeline;
+    }
+    if (this.liveCenterDetail !== undefined && this.liveCenterDetail.events.length > 0 &&
+      key === `${this.liveCenterDetail.comp}:${this.liveCenterDetail.event_id}`) {
+      return this.liveCenterDetail.events;
+    }
+    if (this.feedTimelines[key] !== undefined) {
+      return this.feedTimelines[key];
+    }
     if (this.timelineData !== undefined) {
-      const key = `${m.competition ?? ''}:${m.event_id ?? ''}`;
-      return this.timelineData[key] ?? (m.timeline ?? []);
+      return this.timelineData[key] ?? [];
     }
     return m.timeline ?? [];
   }
@@ -584,6 +639,166 @@ export class AppStore implements McResetTarget {
     } catch (error) {
       this.liveNote = '';
     }
+  }
+
+  private loadFeedCache(): void {
+    if (this.ctx === undefined) {
+      return;
+    }
+    const path = this.ctx.filesDir + '/feed.json';
+    if (!fileIo.accessSync(path)) {
+      return;
+    }
+    try {
+      const text = fileIo.readTextSync(path);
+      const snap = JSON.parse(text) as McFeedSnapshot;
+      this.applyFeedSnapshot(snap, false);
+    } catch (error) {
+      hilog.warn(DOMAIN, 'matchday', 'feed cache load failed');
+    }
+  }
+
+  applyFeedSnapshot(snap: McFeedSnapshot, persist: boolean = true): void {
+    const matches = snap.matches ?? {};
+    const standings = snap.standings ?? {};
+    this.applyLive(matches, standings, []);
+    const timelines = snap.timelines ?? {};
+    const keys = Object.keys(timelines);
+    for (let i = 0; i < keys.length; i++) {
+      this.feedTimelines[keys[i]] = timelines[keys[i]];
+    }
+    this.feedVersion = snap.version ?? '';
+    this.feedAt = (snap.generated_at_cst ?? '').length > 0 ? (snap.generated_at_cst ?? '') : (snap.generated_at_utc ?? '');
+    const parsed = this.parseStamp(snap.generated_at_utc ?? '');
+    this.feedAtMs = parsed > 0 ? parsed : Date.now();
+    this.dataVersion += 1;
+    if (persist) {
+      this.writeFeedCache(snap).catch(() => {
+      });
+    }
+  }
+
+  private async writeFeedCache(snap: McFeedSnapshot): Promise<void> {
+    const ctx = this.ctx;
+    if (ctx === undefined) {
+      return;
+    }
+    try {
+      const file = await fileIo.open(ctx.filesDir + '/feed.json',
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE | fileIo.OpenMode.TRUNC);
+      await fileIo.write(file.fd, JSON.stringify(snap));
+      fileIo.closeSync(file);
+    } catch (error) {
+      hilog.warn(DOMAIN, 'matchday', 'feed cache write failed');
+    }
+  }
+
+  setFxRate(rate: number, date: string): void {
+    if (Number.isNaN(rate) || rate < 1 || rate > 20) {
+      return;
+    }
+    this.eurCnyRate = Math.round(rate * 10000) / 10000;
+    this.eurCnyDate = date;
+    this.saveSettings();
+  }
+
+  cnyValue(euro: number): number {
+    return euro * this.eurCnyRate;
+  }
+
+  cnyText(euro: number): string {
+    if (euro <= 0 || Number.isNaN(euro)) {
+      return '';
+    }
+    const cny = this.cnyValue(euro);
+    if (this.resolvedLang() === 'en') {
+      if (cny >= 100000000) {
+        return `≈ ¥${(cny / 100000000).toFixed(2)}B`;
+      }
+      return `≈ ¥${(cny / 1000000).toFixed(1)}M`;
+    }
+    if (cny >= 100000000) {
+      return `≈ ¥${(cny / 100000000).toFixed(2)} 亿`;
+    }
+    return `≈ ¥${Math.round(cny / 10000)} 万`;
+  }
+
+  fxNote(): string {
+    const rate = this.eurCnyRate.toFixed(2);
+    const datePart = this.eurCnyDate.length > 0 ? ` · ${this.eurCnyDate}` : '';
+    if (this.resolvedLang() === 'en') {
+      return `Reference rate €1 ≈ ¥${rate}${datePart}`;
+    }
+    return `参考汇率 €1 ≈ ¥${rate}${datePart}`;
+  }
+
+  clearFeedCache(): void {
+    const ctx = this.ctx;
+    if (ctx === undefined) {
+      return;
+    }
+    const path = ctx.filesDir + '/feed.json';
+    if (fileIo.accessSync(path)) {
+      try {
+        fileIo.unlinkSync(path);
+      } catch (error) {
+        hilog.warn(DOMAIN, 'matchday', 'feed cache delete failed');
+      }
+    }
+    this.feedTimelines = {};
+    this.feedVersion = '';
+    this.feedAt = '';
+    this.feedAtMs = 0;
+    this.feedDay = '';
+    this.feedState = '';
+    this.feedMessage = '';
+  }
+
+  feedStampText(): string {
+    if (this.liveAtMs > 0 && this.liveAt.length > 0 && this.liveAtMs >= this.feedAtMs) {
+      return `${this.text('stamp_live_prefix', '实时数据 · 截至', 'Live data · updated')} ${this.liveAt}`;
+    }
+    if (this.feedAtMs > 0 && this.feedAt.length > 0) {
+      return `${this.text('stamp_feed_prefix', '每日快照 ·', 'Daily snapshot ·')} ${this.feedAt}`;
+    }
+    return this.dataStampText();
+  }
+
+  livePatchMatch(comp: string, eventId: string, patch: McMatch): void {
+    if (comp.length === 0 || eventId.length === 0) {
+      return;
+    }
+    const next: Record<string, McMatch> = {};
+    const keys = Object.keys(this.liveMatches);
+    for (let i = 0; i < keys.length; i++) {
+      next[keys[i]] = this.liveMatches[keys[i]];
+    }
+    next[`${comp}:${eventId}`] = patch;
+    this.liveMatches = next;
+    this.invalidateMatches();
+    this.recomputeHome();
+    this.writeCardCache();
+  }
+
+  setLiveCenterDetail(detail: McLiveDetail | undefined): void {
+    this.liveCenterDetail = detail;
+    this.liveCenterTick += 1;
+  }
+
+  careerOf(playerId: string): McCareerPlayer | undefined {
+    if (playerId.length === 0) {
+      return undefined;
+    }
+    const map = this.careers.players ?? {};
+    return map[playerId];
+  }
+
+  careerSeasons(playerId: string): McCareerSeason[] {
+    const player = this.careerOf(playerId);
+    if (player === undefined) {
+      return [];
+    }
+    return player.seasons ?? [];
   }
 
   private parseStamp(stamp: string): number {
@@ -654,6 +869,30 @@ export class AppStore implements McResetTarget {
         continue;
       }
       this.teamIndex.set(id, team);
+    }
+    const tables = this.snapshot.standings ?? {};
+    const keys = Object.keys(tables);
+    for (let k = 0; k < keys.length; k++) {
+      const league = keys[k];
+      const rows = tables[league] ?? [];
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const id = row.team_id ?? '';
+        if (id.length === 0 || this.teamIndex.has(id)) {
+          continue;
+        }
+        const ref: McTeamRef = {
+          team_id: id,
+          id: id,
+          name: row.name ?? '',
+          name_en: row.name_en ?? '',
+          abbr: row.abbr ?? '',
+          color: row.color ?? '',
+          logo_path: row.logo_path ?? '',
+          league: league,
+        };
+        this.teamIndex.set(id, ref);
+      }
     }
   }
 
@@ -1010,7 +1249,14 @@ export class AppStore implements McResetTarget {
     }
     const newKeys = Object.keys(patches);
     for (let i = 0; i < newKeys.length; i++) {
-      next[newKeys[i]] = patches[newKeys[i]];
+      const key = newKeys[i];
+      const incoming = patches[key];
+      const old = this.liveMatches[key];
+      if (old !== undefined && (incoming.timeline === undefined || incoming.timeline.length === 0) &&
+        old.timeline !== undefined && old.timeline.length > 0) {
+        incoming.timeline = old.timeline;
+      }
+      next[key] = incoming;
     }
     this.liveMatches = next;
     this.invalidateMatches();
@@ -1245,6 +1491,31 @@ export class AppStore implements McResetTarget {
     this.saveSettings();
   }
 
+  removeSearchHistory(term: string): void {
+    const list: string[] = [];
+    for (let i = 0; i < this.searchHistory.length; i++) {
+      if (this.searchHistory[i] !== term) {
+        list.push(this.searchHistory[i]);
+      }
+    }
+    this.searchHistory = list;
+    this.saveSettings();
+  }
+
+  hasHint(id: string): boolean {
+    return this.seenHints.indexOf(id) >= 0;
+  }
+
+  markHintSeen(id: string): void {
+    if (id.length === 0 || this.seenHints.indexOf(id) >= 0) {
+      return;
+    }
+    const next = this.seenHints.slice();
+    next.push(id);
+    this.seenHints = next;
+    this.saveSettings();
+  }
+
   pushRecent(kind: string, id: string): void {
     if (kind.length === 0 || id.length === 0) {
       return;
@@ -1374,15 +1645,20 @@ export class AppStore implements McResetTarget {
       const raw = (profile.name ?? '').length > 0 ? (profile.name ?? '') : marketName;
       const display = ref !== undefined ? this.teamLabel(ref)
         : clubNameFrom(team.name ?? raw, this.zhNames, isZh);
+      const officialRaw = profile.official_name ?? raw;
+      let official = clubNameFrom(officialRaw, this.zhNames, isZh);
+      if (isZh && official === officialRaw) {
+        official = display;
+      }
       const dto: McExploreClub = {
         id: id,
         name: display,
         rawName: raw,
-        officialName: profile.official_name ?? raw,
+        officialName: official,
         league: ref?.league ?? (squadsTeams[id]?.league ?? ''),
-        city: profile.city ?? '',
-        country: profile.country ?? '',
-        stadium: profile.stadium ?? '',
+        city: cleanCityText(profile.city ?? ''),
+        country: countryNameFrom(profile.country ?? '', this.zhNames, isZh),
+        stadium: stadiumNameFrom(profile.stadium ?? '', this.zhNames, isZh),
         marketValue: profile.market_value ?? 0,
         avgAge: profile.squad?.averageAge ?? 0,
         squadSize: profile.squad?.size ?? 0,
@@ -1689,6 +1965,18 @@ export class AppStore implements McResetTarget {
       return raw;
     }
     return clubNameFrom(raw, this.zhNames, this.resolvedLang() === 'zh');
+  }
+
+  countryName(raw: string): string {
+    return countryNameFrom(raw, this.zhNames, this.resolvedLang() === 'zh');
+  }
+
+  stadiumName(raw: string): string {
+    return stadiumNameFrom(raw, this.zhNames, this.resolvedLang() === 'zh');
+  }
+
+  cityName(raw: string): string {
+    return cleanCityText(raw);
   }
 
   canonicalName(text: string): string {
@@ -2123,6 +2411,14 @@ export class AppStore implements McResetTarget {
     this.saveSettings();
   }
 
+  quickReset(): void {
+    if (this.quickHidden.length === 0) {
+      return;
+    }
+    this.quickHidden = [];
+    this.saveSettings();
+  }
+
   homeCardReset(): void {
     this.homeCards = HOME_CARDS.slice();
     this.saveSettings();
@@ -2253,9 +2549,11 @@ export class AppStore implements McResetTarget {
     }
     const dir = this.ctx.filesDir;
     const live = this.fileSize(dir + '/live.json');
+    const feed = this.fileSize(dir + '/feed.json');
     const bg = this.fileSize(dir + '/background.img');
     const ics = this.fileSize(dir + '/export.ics');
     out.push({ key: 'live', label: this.text('cache_live', '联网缓存 live.json', 'Live cache live.json'), size: live });
+    out.push({ key: 'feed', label: this.text('cache_feed', '每日快照 feed.json', 'Daily snapshot feed.json'), size: feed });
     out.push({ key: 'background', label: this.text('cache_background', '自定义背景图', 'Custom background'), size: bg });
     out.push({ key: 'export', label: this.text('cache_export', '导出文件 .ics', 'Exported file .ics'), size: ics });
     out.push({ key: 'photos', label: this.text('cache_photos', '球员照片内存缓存', 'Player photo memory cache'), size: this.photosSizeEstimate() });
@@ -2298,6 +2596,29 @@ export class AppStore implements McResetTarget {
       this.liveNote = '';
       this.liveMatches = {};
       this.liveStandings = {};
+      this.liveCenterDetail = undefined;
+      this.bumpStandings();
+      this.invalidateMatches();
+      this.recomputeHome();
+    }
+    if (kind === 'feed' || kind === 'all') {
+      try {
+        if (fileIo.accessSync(dir + '/feed.json')) {
+          fileIo.unlinkSync(dir + '/feed.json');
+        }
+      } catch (error) {
+        hilog.warn(DOMAIN, 'fc', 'clear feed cache failed');
+      }
+      this.feedTimelines = {};
+      this.feedVersion = '';
+      this.feedAt = '';
+      this.feedAtMs = 0;
+      this.feedState = '';
+      this.feedMessage = '';
+      this.feedDay = '';
+      this.liveMatches = {};
+      this.liveStandings = {};
+      this.liveCenterDetail = undefined;
       this.bumpStandings();
       this.invalidateMatches();
       this.recomputeHome();

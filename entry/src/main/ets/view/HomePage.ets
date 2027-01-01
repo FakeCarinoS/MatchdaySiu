@@ -1,6 +1,8 @@
 import { AppStore, store } from '../model/Store';
 import { HOME_CARDS } from '../model/StoreConfig';
 import {
+  McEvent,
+  McLiveDetail,
   McExploreClub,
   McExploreCoach,
   McExplorePlayer,
@@ -15,20 +17,56 @@ import { compLabel, moduleLabel, t, weekLabel } from '../common/I18n';
 import { moduleIcon } from '../common/Icons';
 import { scrollBarState } from '../common/Responsive';
 import { ClubHero } from './ClubHero';
+import { MatchWeather } from '../common/MatchWeather';
+import { DataStatusBar } from '../common/DataStatusBar';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
+import { refreshEverything } from '../service/RefreshAll';
+import { confirmFeedback, tapFeedback } from '../common/Haptic';
 
 @ComponentV2
 export struct HomePage {
   @Local s: AppStore = store();
   @Local edit: boolean = false;
   @Local cdText: string = '';
+  @Local pulling: boolean = false;
   private timer: number = -1;
+  private scroller: Scroller = new Scroller();
+  private lastDragStep: number = 0;
 
   aboutToAppear(): void {
     this.tick();
     this.timer = setInterval(() => {
       this.tick();
     }, 1000);
+    if (this.s.homeScroll > 0) {
+      setTimeout(() => {
+        this.scroller.scrollTo({ xOffset: 0, yOffset: this.s.homeScroll });
+      }, 120);
+    }
+  }
+
+  @Monitor('s.module')
+  onModuleChanged(): void {
+    if (this.s.module !== 'home') {
+      this.edit = false;
+      this.s.homeScroll = this.scroller.currentOffset().yOffset;
+    }
+  }
+
+  private doRefresh(): void {
+    refreshEverything().then((message: string) => {
+      this.pulling = false;
+      this.getUIContext().getPromptAction().showToast({ message: message });
+    }).catch(() => {
+      this.pulling = false;
+    });
+  }
+
+  private resetHomeLayout(): void {
+    this.s.homeCardReset();
+    this.s.quickReset();
+    confirmFeedback();
+    this.getUIContext().getPromptAction().showToast({ message: t('已恢复默认布局', 'Default layout restored') });
   }
 
   aboutToDisappear(): void {
@@ -135,6 +173,135 @@ export struct HomePage {
     this.cdText = `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   }
 
+  private primaryMatch(): McMatch | undefined {
+    const detail = this.s.liveCenterDetail;
+    if (detail !== undefined && detail.state !== 'pre') {
+      const hit = this.s.matchById(detail.event_id);
+      if (hit !== undefined) {
+        return hit;
+      }
+    }
+    return this.s.homeUpcoming();
+  }
+
+  private liveDetail(): McLiveDetail | undefined {
+    const detail = this.s.liveCenterDetail;
+    if (detail === undefined || detail.state === 'pre') {
+      return undefined;
+    }
+    const match = this.primaryMatch();
+    if (match === undefined) {
+      return undefined;
+    }
+    const eventId = (match.event_id ?? '').length > 0 ? (match.event_id ?? '') : (match.id ?? '');
+    return eventId === detail.event_id ? detail : undefined;
+  }
+
+  private nextCardTitle(): string {
+    const detail = this.liveDetail();
+    if (detail !== undefined) {
+      return detail.state === 'post'
+        ? t('已结束 · 主队', 'Full time · Home')
+        : t('比赛中 · 主队', 'Live · Home team');
+    }
+    return t('下一场 · 主队', 'Next match');
+  }
+
+  private nextCardTrailing(): string {
+    const detail = this.liveDetail();
+    if (detail !== undefined && detail.state === 'in') {
+      return detail.clock.length > 0 ? detail.clock : t('进行中', 'LIVE');
+    }
+    if (detail !== undefined && detail.state === 'post') {
+      return 'FT';
+    }
+    return compLabel(this.s.leagueOfHome());
+  }
+
+  private nextCardPill(): string {
+    const detail = this.liveDetail();
+    if (detail !== undefined) {
+      if (detail.state === 'post') {
+        return t('已结束', 'FT');
+      }
+      return detail.detail.length > 0 ? detail.detail : t('比赛中', 'LIVE');
+    }
+    return this.cdText;
+  }
+
+  private scoreText(): string {
+    const detail = this.liveDetail();
+    if (detail !== undefined) {
+      return `${detail.home_score}:${detail.away_score}`;
+    }
+    return 'VS';
+  }
+
+  private liveEvents(): McEvent[] {
+    const detail = this.liveDetail();
+    if (detail === undefined) {
+      return [];
+    }
+    const out: McEvent[] = [];
+    for (let i = detail.events.length - 1; i >= 0; i--) {
+      out.push(detail.events[i]);
+    }
+    return out;
+  }
+
+  private eventKindLabel(kind: string): string {
+    if (kind === 'goal' || kind === 'penalty' || kind === 'own_goal') {
+      if (kind === 'own_goal') {
+        return t('乌龙', 'OG');
+      }
+      if (kind === 'penalty') {
+        return t('点球', 'Pen');
+      }
+      return t('进球', 'Goal');
+    }
+    if (kind === 'yellow') {
+      return t('黄牌', 'Yellow');
+    }
+    if (kind === 'yellow_red') {
+      return t('两黄罚下', '2nd yellow');
+    }
+    if (kind === 'red') {
+      return t('红牌', 'Red');
+    }
+    if (kind === 'sub') {
+      return t('换人', 'Sub');
+    }
+    return kind;
+  }
+
+  private eventTint(kind: string): string {
+    if (kind === 'goal' || kind === 'penalty' || kind === 'own_goal') {
+      return '#2E9E6B';
+    }
+    if (kind === 'yellow') {
+      return '#B8891F';
+    }
+    if (kind === 'red' || kind === 'yellow_red') {
+      return '#C0392B';
+    }
+    return this.p().accent;
+  }
+
+  private eventLine(item: McEvent): string {
+    const player = this.s.playerName(item.player_id ?? '', item.player ?? '');
+    const assist = (item.assist ?? '').length > 0 ? this.s.playerName(item.assist_id ?? '', item.assist ?? '') : '';
+    if (item.kind === 'sub') {
+      return `${t('上', 'In')} ${player}  /  ${t('下', 'Out')} ${assist}`;
+    }
+    if (assist.length > 0) {
+      if (item.kind === 'goal' || item.kind === 'penalty') {
+        return `${player} (${t('助攻', 'A')} ${assist})`;
+      }
+      return `${player} · ${assist}`;
+    }
+    return player;
+  }
+
   private cardTitle(key: string): string {
     if (key === 'next') {
       return t('下一场', 'Next match');
@@ -160,8 +327,13 @@ export struct HomePage {
     if (at < 0) {
       return;
     }
+    const to = at + step;
+    if (to < 0 || to >= list.length) {
+      return;
+    }
+    tapFeedback();
     this.getUIContext().animateTo({ duration: 220, curve: Curve.FastOutSlowIn }, () => {
-      this.s.homeCardMove(at, at + step);
+      this.s.homeCardMove(at, to);
     });
   }
 
@@ -267,42 +439,67 @@ export struct HomePage {
   }
 
   @Builder
+  nextCardHead() {
+    Row({ space: 6 }) {
+      SymbolGlyph(moduleIcon('fixtures', true))
+        .fontSize(14)
+        .fontColor([this.p().accent])
+      Text(this.nextCardTitle())
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(this.p().ink)
+        .maxLines(1)
+      Blank()
+      if (this.nextCardTrailing().length > 0) {
+        Text(this.nextCardTrailing())
+          .fontSize(10)
+          .fontColor(this.p().accent)
+          .padding({ left: 8, right: 8, top: 2, bottom: 2 })
+          .backgroundColor(this.p().accentSoft)
+          .borderRadius(8)
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
   nextCard() {
     Column({ space: 10 }) {
-      this.cardHead('fixtures', t('下一场 · 主队', 'Next match'), compLabel(this.s.leagueOfHome()), '')
+      this.nextCardHead()
 
-      if (this.s.homeUpcoming() !== undefined) {
+      if (this.primaryMatch() !== undefined) {
         Row({ space: 8 }) {
           Column({ space: 2 }) {
-            Text(this.s.homeUpcoming()?.date_cst ?? '')
+            Text(this.primaryMatch()?.date_cst ?? '')
               .fontSize(15)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.p().ink)
-            Text(`${weekLabel(this.s.homeUpcoming()?.weekday_cst ?? 0)} · ${this.s.homeUpcoming()?.time_cst ?? ''}`)
+            Text(`${weekLabel(this.primaryMatch()?.weekday_cst ?? 0)} · ${this.primaryMatch()?.time_cst ?? ''}`)
               .fontSize(10)
               .fontColor(this.p().muted)
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Text(this.cdText)
+          Text(this.nextCardPill())
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
             .fontColor(Color.White)
             .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-            .backgroundColor(this.p().accent)
+            .backgroundColor(this.liveDetail() !== undefined && this.liveDetail()?.state === 'post'
+              ? withAlpha(this.p().ink, 0.72) : this.p().accent)
             .borderRadius(10)
         }
         .width('100%')
 
         Row({ space: 10 }) {
           Column({ space: 4 }) {
-            Image($rawfile(this.s.logoPath(this.s.homeUpcoming()?.home?.id ?? '')))
+            Image($rawfile(this.s.logoPath(this.primaryMatch()?.home?.id ?? '')))
               .sourceSize({ width: 96, height: 96 })
               .width(30)
               .height(30)
               .objectFit(ImageFit.Contain)
-            Text(this.s.teamLabel(this.s.homeUpcoming()?.home ?? { id: '', name: '' }))
+            Text(this.s.teamLabel(this.primaryMatch()?.home ?? { id: '', name: '' }))
               .fontSize(11)
               .fontColor(this.p().ink)
               .maxLines(1)
@@ -311,17 +508,19 @@ export struct HomePage {
           .layoutWeight(1)
           .alignItems(HorizontalAlign.Center)
 
-          Text('VS')
-            .fontSize(11)
-            .fontColor(this.p().muted)
+          Text(this.scoreText())
+            .fontSize(this.liveDetail() !== undefined ? 22 : 11)
+            .fontWeight(this.liveDetail() !== undefined ? FontWeight.Bold : FontWeight.Normal)
+            .fontColor(this.liveDetail() !== undefined ? this.p().ink : this.p().muted)
+            .padding({ left: 8, right: 8 })
 
           Column({ space: 4 }) {
-            Image($rawfile(this.s.logoPath(this.s.homeUpcoming()?.away?.id ?? '')))
+            Image($rawfile(this.s.logoPath(this.primaryMatch()?.away?.id ?? '')))
               .sourceSize({ width: 96, height: 96 })
               .width(30)
               .height(30)
               .objectFit(ImageFit.Contain)
-            Text(this.s.teamLabel(this.s.homeUpcoming()?.away ?? { id: '', name: '' }))
+            Text(this.s.teamLabel(this.primaryMatch()?.away ?? { id: '', name: '' }))
               .fontSize(11)
               .fontColor(this.p().ink)
               .maxLines(1)
@@ -332,6 +531,65 @@ export struct HomePage {
         }
         .width('100%')
         .padding({ top: 2, bottom: 2 })
+
+        MatchWeather({ match: this.primaryMatch() })
+
+        if (this.liveDetail() !== undefined) {
+          Column({ space: 6 }) {
+            if (this.liveDetail()?.retrying === true && (this.liveDetail()?.error ?? '').length > 0) {
+              Text(this.liveDetail()?.error ?? '')
+                .fontSize(10)
+                .fontColor(this.p().muted)
+                .width('100%')
+            }
+            if (this.liveEvents().length > 0) {
+              Scroll() {
+                Column({ space: 4 }) {
+                  ForEach(this.liveEvents(), (ev: McEvent, index: number) => {
+                    Row({ space: 6 }) {
+                      Text((ev.minute ?? '').length > 0 ? ev.minute ?? '' : '--')
+                        .fontSize(10)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.p().muted)
+                        .width(38)
+                      Text(this.eventKindLabel(ev.kind ?? ''))
+                        .fontSize(9)
+                        .fontColor(Color.White)
+                        .padding({ left: 5, right: 5, top: 1, bottom: 1 })
+                        .backgroundColor(this.eventTint(ev.kind ?? ''))
+                        .borderRadius(5)
+                      Text(this.eventLine(ev))
+                        .fontSize(10.5)
+                        .fontColor(this.p().ink)
+                        .maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .layoutWeight(1)
+                      if ((ev.score_after ?? '').length > 0) {
+                        Text(ev.score_after ?? '')
+                          .fontSize(10)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor(this.p().inkSoft)
+                      }
+                    }
+                    .width('100%')
+                    .padding({ top: 4, bottom: 4 })
+                    .border({ width: { bottom: 1 }, color: withAlpha(this.p().line, 0.5) })
+                  }, (ev: McEvent, index: number) => `${ev.id ?? ''}-${index}`)
+                }
+                .width('100%')
+              }
+              .width('100%')
+              .constraintSize({ maxHeight: 176 })
+              .scrollBar(BarState.Auto)
+              .edgeEffect(EdgeEffect.Spring)
+            }
+          }
+          .width('100%')
+          .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+          .backgroundColor(this.s.surfaceSoft())
+          .borderRadius(12)
+          .border({ width: 1, color: this.p().line })
+        }
 
         Row({ space: 12 }) {
           Text(t('查看完整赛程 →', 'Open fixtures →'))
@@ -715,6 +973,13 @@ export struct HomePage {
   @Builder
   editBar(key: string) {
     Row({ space: 6 }) {
+      Text('☰')
+        .fontSize(11)
+        .fontColor(this.p().muted)
+        .padding({ left: 4, right: 4 })
+      Text(t('上下拖动排序', 'Drag to reorder'))
+        .fontSize(9)
+        .fontColor(this.p().muted)
       Blank().layoutWeight(1)
       Text('↑')
         .fontSize(13)
@@ -749,6 +1014,21 @@ export struct HomePage {
         })
     }
     .width('100%')
+    .gesture(PanGesture({ direction: PanDirection.Vertical })
+      .onActionStart(() => {
+        this.lastDragStep = 0;
+      })
+      .onActionUpdate((event: GestureEvent) => {
+        const steps = Math.trunc(event.offsetY / 68);
+        const delta = steps - this.lastDragStep;
+        if (delta !== 0) {
+          this.move(key, delta > 0 ? 1 : -1);
+          this.lastDragStep = steps;
+        }
+      })
+      .onActionEnd(() => {
+        this.lastDragStep = 0;
+      }))
   }
 
   @Builder
@@ -760,12 +1040,14 @@ export struct HomePage {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.p().ink)
         Blank()
-        Text(t('恢复默认', 'Reset'))
-          .fontSize(11)
-          .fontColor(this.p().accent)
-          .onClick(() => {
-            this.s.homeCardReset();
-          })
+          Text(t('恢复默认', 'Reset'))
+            .fontSize(11)
+            .fontColor(this.p().accent)
+            .padding({ left: 10, right: 6, top: 6, bottom: 6 })
+            .constraintSize({ minHeight: 32 })
+            .onClick(() => {
+              this.resetHomeLayout();
+            })
       }
       .width('100%')
 
@@ -867,7 +1149,8 @@ export struct HomePage {
   }
 
   build() {
-    Scroll() {
+    Refresh({ refreshing: $$this.pulling }) {
+    Scroll(this.scroller) {
       Column({ space: 10 }) {
         Row({ space: 8 }) {
           Column() {
@@ -881,16 +1164,23 @@ export struct HomePage {
           this.followStrip()
         }
 
-        Text(this.s.dataStampText())
-          .fontSize(9)
-          .fontColor(this.p().muted)
-          .width('100%')
+        DataStatusBar()
 
         Row() {
           Text(this.edit ? t('编辑主页卡片', 'Editing home cards') : t('定制你的主页', 'Your home'))
             .fontSize(11)
             .fontColor(this.edit ? this.p().accent : this.p().muted)
             .layoutWeight(1)
+          if (this.edit) {
+            Text(t('恢复默认', 'Reset'))
+              .fontSize(10)
+              .fontColor(this.p().muted)
+              .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+              .constraintSize({ minHeight: 32 })
+              .onClick(() => {
+                this.resetHomeLayout();
+              })
+          }
           Row({ space: 4 }) {
             SymbolGlyph(this.edit ? $r('sys.symbol.checkmark') : $r('sys.symbol.square_and_pencil'))
               .fontSize(12)
@@ -900,8 +1190,12 @@ export struct HomePage {
               .fontColor(this.p().accent)
           }
           .padding({ left: 10, right: 12, top: 5, bottom: 5 })
+          .constraintSize({ minHeight: 32 })
           .backgroundColor(this.p().accentSoft)
           .borderRadius(12)
+          .accessibilityGroup(true)
+          .accessibilityText(this.edit ? t('完成编辑', 'Done editing') : t('编辑主页', 'Edit home'))
+          .accessibilityLevel('yes')
           .onClick(() => {
             this.edit = !this.edit;
           })
@@ -931,6 +1225,12 @@ export struct HomePage {
           .padding(this.edit ? 8 : 0)
           .borderRadius(18)
           .border({ width: this.edit ? 1 : 0, color: withAlpha(this.p().accent, 0.45) })
+          .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction(() => {
+            if (!this.edit) {
+              this.edit = true;
+              confirmFeedback();
+            }
+          }))
         }, (key: string) => `home-${key}`)
 
         if (this.edit) {
@@ -947,9 +1247,16 @@ export struct HomePage {
       if (Math.abs(xOffset) + Math.abs(yOffset) > 0.3) {
         this.s.noteScrollStart();
       }
+      this.s.homeScroll = this.scroller.currentOffset().yOffset;
     })
     .onScrollStop(() => {
       this.s.noteScrollStop();
+    })
+    .width('100%')
+    .height('100%')
+    }
+    .onRefreshing(() => {
+      this.doRefresh();
     })
     .width('100%')
     .height('100%')
