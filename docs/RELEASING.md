@@ -56,3 +56,10 @@ powershell -ExecutionPolicy Bypass -File scripts/release.ps1 -Version 0.1.4
 6. 在 GitHub Releases 新建 Release，填写 CHANGELOG 摘要并上传 HAP。
 
 > `versionCode` 规则：`major * 10000000 + 1000000 + minor * 10000 + patch * 1000`（如 `0.1.4` → `1014000`），每次发布必须递增。
+
+## 维护提醒
+
+- `scripts/release.ps1` 必须保存为 **UTF-8 with BOM**，否则 Windows PowerShell 5.1 按 ANSI 解析会导致 Release「附件」中文乱码。
+- 发布前如需刷新每日更新快照，先运行 `python scripts/build_daily_feed.py` 并提交 `feed/`（详见 `feed/README.md`）。
+- 品牌图标修改后更新 `docs/design/appicon.png`，运行 `python scripts/build_app_icon.py` 重新生成各端图标资源。
+- 使用本地签名配置构建签名 HAP 时，可通过 `git update-index --skip-worktree build-profile.json5` 避免签名信息被提交，发布后记得清除该标记。

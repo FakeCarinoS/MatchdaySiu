@@ -4,8 +4,10 @@ import { hilog } from '@kit.PerformanceAnalysisKit';
 import { AppStore, store } from '../model/Store';
 import { moduleLabel, moduleShort, t } from '../common/I18n';
 import { McPalette, withAlpha, motionCurve } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { moduleIcon } from '../common/Icons';
 import { tapFeedback, confirmFeedback } from '../common/Haptic';
+import { motionDuration } from '../common/MotionPrefs';
 
 @ComponentV2
 export struct FloatingDock {
@@ -104,6 +106,10 @@ export struct FloatingDock {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private items(): string[] {
@@ -228,7 +234,7 @@ export struct FloatingDock {
     const targetY = this.clampOrbY(this.orbCenterY() + event.velocityY * 0.1);
     const width = this.s.widthVp > 0 ? this.s.widthVp : 420;
     this.orbRight = targetX >= width / 2;
-    this.getUIContext().animateTo({ duration: 360, curve: motionCurve() }, () => {
+    this.getUIContext().animateTo({ duration: motionDuration(360), curve: motionCurve() }, () => {
       this.orbX = targetX;
       this.orbY = targetY;
     });
@@ -286,13 +292,13 @@ export struct FloatingDock {
     Column({ space: 2 }) {
       SymbolGlyph(moduleIcon(key, this.s.module === key))
         .fontSize(20)
-        .fontColor([this.s.module === key ? Color.White : this.p().inkSoft])
+        .fontColor([this.s.module === key ? this.p().onAccent : this.p().inkSoft])
         .renderingStrategy(SymbolRenderingStrategy.SINGLE)
-        .animation({ duration: 240, curve: motionCurve() })
+        .animation({ duration: motionDuration(240), curve: motionCurve() })
       Text(moduleShort(key))
         .fontSize(10)
         .fontWeight(this.s.module === key ? FontWeight.Bold : FontWeight.Medium)
-        .fontColor(this.s.module === key ? Color.White : this.p().inkSoft)
+        .fontColor(this.s.module === key ? this.p().onAccent : this.p().inkSoft)
         .textAlign(TextAlign.Center)
         .maxLines(1)
     }
@@ -300,7 +306,7 @@ export struct FloatingDock {
     .height('100%')
     .justifyContent(FlexAlign.Center)
     .alignItems(HorizontalAlign.Center)
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .backgroundColor(this.s.module === key ? withAlpha(this.p().accent, 0.6) : Color.Transparent)
     .animation({ duration: 280, curve: motionCurve() })
     .accessibilityGroup(true)
@@ -330,16 +336,16 @@ export struct FloatingDock {
       .justifyContent(FlexAlign.Center)
       .alignItems(HorizontalAlign.Center)
       .borderRadius(21)
-      .backgroundColor(withAlpha(this.p().card, this.s.frosted ? 0.84 : 0.98))
+      .backgroundColor(this.s.surface())
       .backgroundBlurStyle(this.s.cardBlur())
       .border({ width: 1, color: this.s.edgeColor() })
-      .shadow({ radius: 10, color: withAlpha('#04170F', 0.16), offsetX: 0, offsetY: 3 })
+      .shadow({ radius: 10, color: this.p().shadow, offsetX: 0, offsetY: 3 })
       Text(moduleShort(key))
         .fontSize(9)
         .fontWeight(FontWeight.Medium)
         .fontColor(this.p().ink)
         .padding({ left: 5, right: 5, top: 1, bottom: 1 })
-        .backgroundColor(withAlpha(this.p().card, 0.86))
+        .backgroundColor(this.s.surfaceSoft())
         .borderRadius(6)
         .maxLines(1)
     }
@@ -397,12 +403,12 @@ export struct FloatingDock {
     .width(52)
     .height(52)
     .borderRadius(26)
-    .backgroundColor(withAlpha(this.p().card, this.s.frosted ? 0.82 : 0.96))
+    .backgroundColor(this.s.surfaceStrong())
     .backgroundBlurStyle(this.s.cardBlur())
     .border({ width: 1.2, color: withAlpha(this.p().accent, this.orbDragging ? 0.85 : (this.orbOpen ? 0.72 : 0.42)) })
     .shadow({
       radius: this.orbDragging ? 22 : 16,
-      color: withAlpha('#04170F', this.orbDragging ? 0.28 : 0.2),
+      color: this.p().shadow,
       offsetX: 0,
       offsetY: this.orbDragging ? 8 : 5,
     })
@@ -439,7 +445,7 @@ export struct FloatingDock {
     Column()
       .width('100%')
       .height('100%')
-      .backgroundColor(withAlpha('#04170F', 0.14))
+      .backgroundColor(this.p().scrim)
       .transition(TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.FastOutSlowIn }))
       .onClick(() => {
         this.orbOpen = false;
@@ -459,11 +465,11 @@ export struct FloatingDock {
         .padding({ left: 4, right: 4, top: 2, bottom: 2 })
         .justifyContent(FlexAlign.SpaceEvenly)
         .alignItems(VerticalAlign.Center)
-        .backgroundColor(withAlpha(this.p().card, this.s.frosted ? 0.78 : 0.96))
+        .backgroundColor(this.s.surface())
         .backgroundBlurStyle(this.s.cardBlur())
         .borderRadius(31)
         .border({ width: 1, color: this.s.edgeColor() })
-        .shadow({ radius: 18, color: withAlpha('#04170F', 0.16), offsetX: 0, offsetY: 6 })
+        .shadow({ radius: 18, color: this.p().shadow, offsetX: 0, offsetY: 6 })
         .hitTestBehavior(this.dockVisible() ? HitTestMode.Default : HitTestMode.None)
       }
       .width('100%')
@@ -474,7 +480,7 @@ export struct FloatingDock {
       .translate({ y: this.dockVisible() ? 0 : 110 })
       .opacity(this.dockVisible() ? 1 : 0)
       .hitTestBehavior(HitTestMode.None)
-      .animation({ duration: 260, curve: motionCurve() })
+      .animation({ duration: motionDuration(260), curve: motionCurve() })
 
       if (this.orbVisible()) {
         if (this.orbOpen) {

@@ -8,6 +8,15 @@ struct NextMatchCard {
   @LocalStorageProp('score') score: string = 'VS';
   @LocalStorageProp('meta') meta: string = '';
   @LocalStorageProp('matchId') matchId: string = '';
+  @LocalStorageProp('bg') cardBg: string = '#F1F3F5';
+  @LocalStorageProp('card') cardSurface: string = '#FFFFFF';
+  @LocalStorageProp('ink') cardInk: string = '#182431';
+  @LocalStorageProp('inkSoft') cardInkSoft: string = '#4E5969';
+  @LocalStorageProp('muted') cardMuted: string = '#8A9199';
+  @LocalStorageProp('line') cardLine: string = '#E6E8EB';
+  @LocalStorageProp('accent') cardAccent: string = '#0A59F7';
+  @LocalStorageProp('accentSoft') cardAccentSoft: string = '#E8F0FE';
+  @LocalStorageProp('onAccent') cardOnAccent: string = '#FFFFFF';
 
   build() {
     Column({ space: 6 }) {
@@ -15,12 +24,12 @@ struct NextMatchCard {
         Text($r('app.string.next_match_card_title'))
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#0A59F7')
+          .fontColor(this.cardAccent)
         Blank()
         Text(this.score)
           .fontSize(14)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#182431')
+          .fontColor(this.cardInk)
       }
       .width('100%')
 
@@ -28,18 +37,18 @@ struct NextMatchCard {
         Text(this.home)
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#182431')
+          .fontColor(this.cardInk)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
         Text('VS')
           .fontSize(11)
-          .fontColor('#8A9199')
+          .fontColor(this.cardMuted)
         Text(this.away.length > 0 ? this.away : '—')
           .fontSize(16)
           .fontWeight(FontWeight.Bold)
-          .fontColor('#182431')
+          .fontColor(this.cardInk)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
@@ -50,14 +59,14 @@ struct NextMatchCard {
       if (this.meta.length > 0) {
         Text(this.meta)
           .fontSize(10)
-          .fontColor('#4E5969')
+          .fontColor(this.cardInkSoft)
           .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%')
       } else {
         Text($r('app.string.next_match_card_empty'))
           .fontSize(10)
-          .fontColor('#4E5969')
+          .fontColor(this.cardInkSoft)
           .width('100%')
       }
     }
@@ -66,7 +75,8 @@ struct NextMatchCard {
     .padding(14)
     .alignItems(HorizontalAlign.Start)
     .justifyContent(FlexAlign.Center)
-    .backgroundColor('#FFFFFF')
+    .backgroundColor(this.cardSurface)
+    .border({ width: 1, color: this.cardLine })
     .borderRadius(18)
     .onClick(() => {
       postCardAction(this, {

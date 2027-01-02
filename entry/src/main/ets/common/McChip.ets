@@ -45,13 +45,13 @@ export struct McChip {
     Text(this.label)
       .fontSize(this.fontSize())
       .fontWeight(this.active ? FontWeight.Medium : FontWeight.Normal)
-      .fontColor(this.active ? Color.White : this.p().inkSoft)
+      .fontColor(this.active ? this.p().onAccent : this.p().inkSoft)
       .padding({ left: this.horizontalPad(), right: this.horizontalPad(), top: this.verticalPad(), bottom: this.verticalPad() })
       .backgroundColor(this.active ? this.toneColor() : this.p().chip)
       .borderRadius(this.cornerRadius())
       .border({
         width: this.active ? 1 : 1,
-        color: this.active ? withAlpha('#FFFFFF', 0.34) : withAlpha(this.p().ink, 0.06),
+        color: this.active ? withAlpha(this.p().onAccent, 0.34) : withAlpha(this.p().ink, 0.06),
       })
       .shadow({
         radius: this.active ? 12 : 0,

@@ -269,7 +269,7 @@ export struct PlayerInsight {
                   .height(16)
                   .borderRadius(8)
                   .fontSize(8)
-                  .fontColor(Color.White)
+                  .fontColor(this.p().onAccent)
                   .backgroundColor(this.p().accent)
                   .textAlign(TextAlign.Center)
               }

@@ -42,7 +42,7 @@ export struct DataStatusBar {
         .backgroundColor(this.busy || this.s.refreshing
           ? this.p().accent
           : (this.s.liveNote.indexOf('不可用') >= 0 || this.s.liveNote.indexOf('unreachable') >= 0
-            ? '#C0392B' : '#2E9E6B'))
+            ? this.p().danger : this.p().success))
       Text(this.statusLabel())
         .fontSize(9)
         .fontColor(this.p().muted)

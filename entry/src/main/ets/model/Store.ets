@@ -7,14 +7,54 @@ import { i18n } from '@kit.LocalizationKit';
 import { fileIo } from '@kit.CoreFileKit';
 import {
   applyStoredSettings,
+  exportPortableSettings,
+  importPortableSettings,
+  McImportResult,
   McResetTarget,
   McSettingsTarget,
   resetAllSettingsFields,
   resetAppearanceFields,
+  resetLayoutFields,
   serializeSettings,
 } from './SettingsCodec';
 import { image } from '@kit.ImageKit';
-import { McPalette, glassCard, glassSoft, mixToward, palette, setWallpaperAccent, tintedPalette, wallPalette, withAlpha } from '../common/Theme';
+import {
+  DEFAULT_ACCENT_HEX,
+  glassCard,
+  glassSoft,
+  McAccentInput,
+  McPalette,
+  mixToward,
+  palette,
+  resolveAccentPalette,
+  resolveThemeMode,
+  resolveThemePalette,
+  sanitizeAccentHex,
+  sanitizeAccentMode,
+  sanitizeAppearanceMode,
+  setWallpaperAccent,
+  themeSpecOf,
+  tintedPalette,
+  wallPalette,
+  withAlpha,
+} from '../common/Theme';
+import {
+  computeBgBlur,
+  computeBgVeil,
+  computeCardBlur,
+  computeCardEffect,
+  computeEdgeColor,
+  computeEffectRadius,
+  computeRowEffect,
+  computeSurface,
+  computeSurfaceSoft,
+  computeSurfaceStrong,
+  McSurfaceConfig,
+  surfaceConfigOf,
+  surfaceStrengthRatio,
+} from '../common/SurfaceEngine';
+import { setHapticEnabled, setReduceMotion } from '../common/MotionPrefs';
+import { McSearchResult, sanitizeBgPresetValue, sanitizeBgSourceValue, sanitizeDensityValue, sanitizeLineHeightValue, searchSettingDefs } from './SettingSchema';
 import {
   McClubFile,
   McClubProfile,
@@ -76,7 +116,18 @@ import {
   removeCustomName,
   stadiumNameFrom,
 } from './NameCatalog';
-import { DOCK_MAX, DOCK_MIN, HOME_CARDS, MODULES, REFRESH_MAX_MINUTES, REFRESH_MIN_MINUTES } from './StoreConfig';
+import {
+  DOCK_MAX,
+  DOCK_MIN,
+  HOME_CARDS,
+  McLayoutPreset,
+  MODULES,
+  QUICK_KEYS,
+  REFRESH_MAX_MINUTES,
+  REFRESH_MIN_MINUTES,
+  layoutPresetById,
+  layoutPresets,
+} from './StoreConfig';
 
 const DOMAIN: number = 0xA0000;
 
@@ -110,9 +161,20 @@ export class AppStore implements McResetTarget {
   @Trace quietStart: number = 23;
   @Trace quietEnd: number = 7;
   @Trace autoTheme: boolean = false;
+  @Trace appearanceMode: string = 'light';
+  @Trace accentMode: string = 'theme';
+  @Trace accentHex: string = '#0A59F7';
+  @Trace bgSource: string = 'theme';
+  @Trace bgPreset: string = 'aurora';
+  @Trace density: string = 'standard';
+  @Trace lineHeightScale: number = 1;
+  @Trace reduceMotion: boolean = false;
+  @Trace haptic: boolean = true;
+  @Trace layoutPreset: string = 'custom';
+  @Trace quickOrder: string[] = [];
+  @Trace systemDark: boolean = false;
   lastScroll: number = 0;
   scrollTimer: number = -1;
-  private saveTimer: number = -1;
   @Trace netRefresh: boolean = true;
   @Trace refreshMinutes: number = 10;
   @Trace proxy: string = '';
@@ -920,8 +982,8 @@ export class AppStore implements McResetTarget {
     return this.teamLabel(team);
   }
 
-  private customCache: McPalette | undefined = undefined;
-  private customCacheKey: string = '';
+  private resolvedCache: McPalette | undefined = undefined;
+  private resolvedCacheKey: string = '';
 
   private homeUpCache: McMatch | undefined = undefined;
   private homeUpKey: string = '';
@@ -932,21 +994,44 @@ export class AppStore implements McResetTarget {
   private matchVersion: number = 0;
   private colorModeApplied: number = -1;
 
+  resolvedDark(): boolean {
+    return resolveThemeMode(this.appearanceMode, this.systemDark) === 'dark';
+  }
+
+  clubColorHex(): string {
+    const team = this.homeTeam();
+    if (team === undefined) {
+      return '';
+    }
+    return team.color ?? '';
+  }
+
+  private paletteCacheKey(): string {
+    return `${this.theme}|${this.appearanceMode}|${this.systemDark}|${this.customBg}|${this.wallAccent}|${this.accentMode}|${this.accentHex}|${this.clubColorHex()}`;
+  }
+
+  invalidatePalette(): void {
+    this.resolvedCache = undefined;
+    this.resolvedCacheKey = '';
+  }
+
   themePalette(): McPalette {
-    if (this.theme === 'custom') {
-      if (this.customCache === undefined || this.customCacheKey !== this.customBg) {
-        this.customCache = tintedPalette(this.customBg);
-        this.customCacheKey = this.customBg;
-      }
-      return this.customCache;
+    const key = this.paletteCacheKey();
+    if (this.resolvedCache !== undefined && this.resolvedCacheKey === key) {
+      return this.resolvedCache;
     }
-    if (this.theme === 'wall') {
-      if (this.wallPaletteCache === undefined) {
-        this.wallPaletteCache = wallPalette(this.wallAccent, this.wallSoft, this.wallHero);
-      }
-      return this.wallPaletteCache;
-    }
-    return palette(this.theme);
+    const base = resolveThemePalette(this.theme, this.appearanceMode, this.systemDark, this.customBg,
+      this.wallAccent, this.wallSoft, this.wallHero);
+    const input: McAccentInput = {
+      mode: this.accentMode,
+      hex: this.accentHex,
+      clubHex: this.clubColorHex(),
+      wallHex: this.wallAccent,
+    };
+    const resolved = resolveAccentPalette(base, input, this.resolvedDark());
+    this.resolvedCache = resolved.palette;
+    this.resolvedCacheKey = key;
+    return resolved.palette;
   }
 
   teamLabel(team: McTeamRef): string {
@@ -1058,12 +1143,23 @@ export class AppStore implements McResetTarget {
       return;
     }
     const next = this.nextMatch();
+    const pal = this.themePalette();
     const record: Record<string, string> = {
       'home': 'MatchdaySiu',
       'away': '',
       'score': 'VS',
       'meta': '',
       'matchId': '',
+      'bg': pal.bg,
+      'card': pal.card,
+      'ink': pal.ink,
+      'inkSoft': pal.inkSoft,
+      'muted': pal.muted,
+      'line': pal.line,
+      'accent': pal.accent,
+      'accentSoft': pal.accentSoft,
+      'onAccent': pal.onAccent,
+      'dark': this.resolvedDark() ? '1' : '0',
     };
     if (next !== undefined) {
       const home = next.home;
@@ -2036,26 +2132,16 @@ export class AppStore implements McResetTarget {
     const raw = await this.prefs.get('settings', '{}');
     const text = raw as string;
     applyStoredSettings(this, text);
+    this.syncAppearance();
   }
 
   saveSettings(): void {
     this.applyColorMode();
-    if (this.saveTimer !== -1) {
-      clearTimeout(this.saveTimer);
-    }
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = -1;
-      this.flushSettings();
-    }, 280);
+    this.flushSettings();
   }
 
   saveSettingsNow(): void {
-    if (this.saveTimer !== -1) {
-      clearTimeout(this.saveTimer);
-      this.saveTimer = -1;
-    }
-    this.applyColorMode();
-    this.flushSettings();
+    this.saveSettings();
   }
 
   private flushSettings(): void {
@@ -2080,11 +2166,24 @@ export class AppStore implements McResetTarget {
     return this.ctx;
   }
 
+  syncMotionPrefs(): void {
+    setReduceMotion(this.reduceMotion);
+    setHapticEnabled(this.haptic);
+  }
+
+  syncAppearance(): void {
+    this.invalidatePalette();
+    this.syncMotionPrefs();
+    this.applyColorMode();
+    this.applyFontScale();
+  }
+
   applyColorMode(): void {
     if (this.ctx === undefined) {
       return;
     }
-    const mode = this.theme === 'night' ? 1 : 0;
+    const dark = resolveThemeMode(this.appearanceMode, this.systemDark) === 'dark';
+    const mode = dark ? 1 : 0;
     if (mode === this.colorModeApplied) {
       return;
     }
@@ -2128,8 +2227,18 @@ export class AppStore implements McResetTarget {
   resetAppearance(): void {
     resetAppearanceFields(this);
     this.clearCache('background');
-    this.applyColorMode();
-    this.applyFontScale();
+    this.invalidatePalette();
+    this.syncAppearance();
+    this.dockCollapsed = false;
+    this.saveSettingsNow();
+  }
+
+  resetLayout(): void {
+    resetLayoutFields(this);
+    this.dockCollapsed = false;
+    if (this.dockList().indexOf(this.module) < 0) {
+      this.module = 'home';
+    }
     this.saveSettingsNow();
   }
 
@@ -2145,8 +2254,9 @@ export class AppStore implements McResetTarget {
     this.exploreVisibleCount = 30;
     this.clearCache('background');
     this.clearCache('live');
-    this.applyColorMode();
-    this.applyFontScale();
+    this.invalidatePalette();
+    this.syncAppearance();
+    this.dockCollapsed = false;
     this.saveSettingsNow();
   }
 
@@ -2169,42 +2279,29 @@ export class AppStore implements McResetTarget {
     return Math.min(100, Math.max(50, value)) / 100;
   }
 
+  surfaceConfig(): McSurfaceConfig {
+    return surfaceConfigOf(this.frosted, this.glass, this.glassStrength, this.cardOpacity, this.effectMode,
+      this.bgUri, this.bgVeilStrength);
+  }
+
   surface(): string {
-    const pal: McPalette = palette(this.theme);
-    const factor = this.cardOpacityFactor();
-    if (!this.frosted || this.glass <= 0) {
-      return factor >= 0.999 ? pal.card : withAlpha(pal.card, factor);
-    }
-    const alpha = (0.82 - this.strengthRatio() * 0.44) * factor;
-    return withAlpha(pal.card, alpha);
+    return computeSurface(this.themePalette(), this.surfaceConfig());
   }
 
   surfaceSoft(): string {
-    const pal: McPalette = palette(this.theme);
-    const factor = this.cardOpacityFactor();
-    if (!this.frosted || this.glass <= 0) {
-      return factor >= 0.999 ? pal.cardSoft : withAlpha(pal.cardSoft, factor);
-    }
-    const alpha = (0.78 - this.strengthRatio() * 0.46) * factor;
-    return withAlpha(pal.cardSoft, alpha);
+    return computeSurfaceSoft(this.themePalette(), this.surfaceConfig());
   }
 
   surfaceStrong(): string {
-    const pal: McPalette = palette(this.theme);
-    const alpha = 0.62 + 0.36 * this.cardOpacityFactor();
-    return withAlpha(pal.card, alpha);
+    return computeSurfaceStrong(this.themePalette(), this.surfaceConfig());
   }
 
   edgeColor(): string {
-    return withAlpha('#FFFFFF', this.frosted ? 0.3 : 0.08);
+    return computeEdgeColor(this.themePalette(), this.surfaceConfig());
   }
 
   bgVeil(): number {
-    if (!this.frosted || this.glass <= 0) {
-      return 0;
-    }
-    const base = this.bgUri.length > 0 ? this.bgVeilStrength / 100 * 0.62 : this.strengthRatio() * 0.42;
-    return base;
+    return computeBgVeil(this.surfaceConfig());
   }
 
   displayNickname(): string {
@@ -2305,64 +2402,134 @@ export class AppStore implements McResetTarget {
   }
 
   bgBlur(): BlurStyle {
-    if (!this.frosted || this.glass <= 0) {
-      return BlurStyle.NONE;
-    }
-    const ratio = this.strengthRatio();
-    if (ratio < 0.15) {
-      return BlurStyle.NONE;
-    }
-    if (ratio < 0.4) {
-      return BlurStyle.BACKGROUND_THIN;
-    }
-    if (ratio < 0.72) {
-      return BlurStyle.BACKGROUND_REGULAR;
-    }
-    return BlurStyle.BACKGROUND_THICK;
+    return computeBgBlur(this.surfaceConfig());
   }
 
   strengthRatio(): number {
-    return this.glassStrength / 100;
+    return surfaceStrengthRatio(this.surfaceConfig());
   }
 
   effectRadius(): number {
-    if (!this.frosted || this.glass <= 0) {
-      return 0;
-    }
-    return Math.round(2 + this.strengthRatio() * 10);
+    return computeEffectRadius(this.surfaceConfig());
   }
 
   cardEffect(): BackgroundEffectOptions {
-    const radius = this.effectRadius();
-    const opts: BackgroundEffectOptions = {
-      radius: radius,
-      saturation: radius > 0 ? 1 + this.strengthRatio() * 0.5 : 1,
-      brightness: radius > 0 ? 1 + this.strengthRatio() * 0.06 : 1,
-    };
-    return opts;
+    return computeCardEffect(this.surfaceConfig());
   }
 
   rowEffect(): BackgroundEffectOptions {
-    const radius = Math.min(4, this.effectRadius());
-    const opts: BackgroundEffectOptions = {
-      radius: radius,
-      saturation: radius > 0 ? 1 + this.strengthRatio() * 0.25 : 1,
-      brightness: 1,
-    };
-    return opts;
+    return computeRowEffect(this.surfaceConfig());
   }
 
   cardBlur(): BlurStyle {
-    if (!this.frosted || this.glass <= 0 || this.effectMode !== 'native') {
-      return BlurStyle.NONE;
+    return computeCardBlur(this.surfaceConfig());
+  }
+
+  layoutPresetsList(): McLayoutPreset[] {
+    return layoutPresets();
+  }
+
+  markLayoutCustom(): void {
+    if (this.layoutPreset !== 'custom') {
+      this.layoutPreset = 'custom';
     }
-    if (this.glassStrength > 75) {
-      return BlurStyle.COMPONENT_ULTRA_THICK;
+  }
+
+  applyLayoutPreset(id: string): boolean {
+    const preset = layoutPresetById(id);
+    if (preset === undefined) {
+      return false;
     }
-    if (this.glassStrength > 35) {
-      return BlurStyle.COMPONENT_THICK;
+    this.homeCards = preset.homeCards.slice();
+    this.dockModules = preset.dockModules.slice();
+    this.dockMode = preset.dockMode;
+    this.dockStyle = preset.dockStyle;
+    this.quickHidden = preset.quickHidden.slice();
+    this.quickOrder = preset.quickOrder.slice();
+    this.layoutPreset = preset.id;
+    this.dockCollapsed = false;
+    if (this.dockList().indexOf(this.module) < 0) {
+      this.module = 'home';
     }
-    return BlurStyle.COMPONENT_THIN;
+    this.saveSettings();
+    return true;
+  }
+
+  layoutPresetLabel(id: string): string {
+    const preset = layoutPresetById(id);
+    if (preset === undefined) {
+      return this.resolvedLang() === 'en' ? 'Custom' : '自定义';
+    }
+    return this.resolvedLang() === 'en' ? preset.nameEn : preset.nameZh;
+  }
+
+  settingSummaries(): Record<string, string> {
+    const en = this.resolvedLang() === 'en';
+    const spec = themeSpecOf(this.theme);
+    const themeName = spec === undefined
+      ? (this.theme === 'custom' ? (en ? 'Custom' : '自定义') : (en ? 'Wallpaper' : '壁纸'))
+      : (en ? spec.nameEn : spec.nameZh);
+    const mode = this.appearanceMode === 'auto' ? (en ? 'Auto' : '跟随系统')
+      : (this.appearanceMode === 'dark' ? (en ? 'Dark' : '深色') : (en ? 'Light' : '浅色'));
+    const accentMode = this.accentMode === 'preset' ? (en ? 'Preset' : '预设')
+      : (this.accentMode === 'club' ? (en ? 'Club' : '主队')
+        : (this.accentMode === 'wall' ? (en ? 'Wallpaper' : '壁纸') : (en ? 'Theme' : '主题')));
+    const bgSource = this.bgSource === 'custom' ? (en ? 'Photo' : '照片')
+      : (this.bgSource === 'preset' ? (en ? 'Preset' : '预设') : (en ? 'Theme' : '主题'));
+    const density = this.density === 'compact' ? (en ? 'Compact' : '紧凑')
+      : (this.density === 'comfortable' ? (en ? 'Comfortable' : '舒适') : (en ? 'Standard' : '标准'));
+    const dockMode = this.dockMode === 'orb' ? (en ? 'Orb' : '悬浮球')
+      : (this.dockMode === 'dock' ? (en ? 'Dock' : '底栏') : (en ? 'Smart' : '智能'));
+    const on = en ? 'On' : '开';
+    const off = en ? 'Off' : '关';
+    const map: Record<string, string> = {
+      'theme': themeName,
+      'appearanceMode': mode,
+      'accentMode': accentMode,
+      'accentHex': this.accentHex,
+      'bgSource': bgSource,
+      'bgPreset': this.bgPreset,
+      'bgVeil': `${this.bgVeilStrength}%`,
+      'density': density,
+      'lineHeightScale': `${this.lineHeightScale.toFixed(2)}x`,
+      'fontScale': `${Math.round(this.fontScale * 100)}%`,
+      'reduceMotion': this.reduceMotion ? on : off,
+      'haptic': this.haptic ? on : off,
+      'layoutPreset': this.layoutPresetLabel(this.layoutPreset),
+      'dockMode': dockMode,
+      'dockGrip': this.dockGrip ? on : off,
+      'notifyMatch': this.notifyMatch ? on : off,
+      'notifyScore': this.notifyScore ? on : off,
+      'notifyNews': this.notifyNews ? on : off,
+      'notifyLiveView': this.notifyLiveView ? on : off,
+      'netRefresh': this.netRefresh ? on : off,
+      'refreshMinutes': `${this.refreshMinutes}${en ? ' min' : ' 分钟'}`,
+      'provider': this.provider,
+      'proxy': this.proxy.length > 0 ? this.proxy : off,
+      'mirror': this.mirror.length > 0 ? this.mirror : off,
+      'homeId': this.displayName(this.homeId),
+    };
+    return map;
+  }
+
+  searchSettings(query: string): McSearchResult[] {
+    return searchSettingDefs(query, this.resolvedLang(), this.settingSummaries());
+  }
+
+  exportPortableText(): string {
+    return exportPortableSettings(this);
+  }
+
+  importPortableText(text: string): McImportResult {
+    const result = importPortableSettings(this, text);
+    if (result.ok) {
+      this.invalidatePalette();
+      this.syncMotionPrefs();
+      this.applyColorMode();
+      this.applyFontScale();
+      this.saveSettingsNow();
+    }
+    return result;
   }
 
   homeCardList(): string[] {
@@ -2397,6 +2564,7 @@ export class AppStore implements McResetTarget {
       return;
     }
     this.homeCards = list;
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
@@ -2408,29 +2576,50 @@ export class AppStore implements McResetTarget {
     const moved = list.splice(from, 1)[0];
     list.splice(to, 0, moved);
     this.homeCards = list;
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
   quickReset(): void {
-    if (this.quickHidden.length === 0) {
+    if (this.quickHidden.length === 0 && this.quickOrder.length === 0) {
       return;
     }
     this.quickHidden = [];
+    this.quickOrder = [];
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
   homeCardReset(): void {
     this.homeCards = HOME_CARDS.slice();
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
   quickKeys(): string[] {
-    return ['explore', 'fixtures', 'standings', 'squad', 'teamdata', 'club', 'news', 'settings'];
+    return QUICK_KEYS.slice();
+  }
+
+  quickOrderList(): string[] {
+    const out: string[] = [];
+    const keys = this.quickKeys();
+    for (let i = 0; i < this.quickOrder.length; i++) {
+      const key = this.quickOrder[i];
+      if (keys.indexOf(key) >= 0 && out.indexOf(key) < 0) {
+        out.push(key);
+      }
+    }
+    for (let i = 0; i < keys.length; i++) {
+      if (out.indexOf(keys[i]) < 0) {
+        out.push(keys[i]);
+      }
+    }
+    return out;
   }
 
   quickVisible(): string[] {
     const out: string[] = [];
-    const keys = this.quickKeys();
+    const keys = this.quickOrderList();
     for (let i = 0; i < keys.length; i++) {
       if (this.quickHidden.indexOf(keys[i]) < 0) {
         out.push(keys[i]);
@@ -2441,7 +2630,7 @@ export class AppStore implements McResetTarget {
 
   quickHiddenKeys(): string[] {
     const out: string[] = [];
-    const keys = this.quickKeys();
+    const keys = this.quickOrderList();
     for (let i = 0; i < keys.length; i++) {
       if (this.quickHidden.indexOf(keys[i]) >= 0) {
         out.push(keys[i]);
@@ -2459,6 +2648,19 @@ export class AppStore implements McResetTarget {
       list.push(key);
     }
     this.quickHidden = list;
+    this.markLayoutCustom();
+    this.saveSettings();
+  }
+
+  quickMove(from: number, to: number): void {
+    const list = this.quickOrderList().slice();
+    if (from < 0 || from >= list.length || to < 0 || to >= list.length || from === to) {
+      return;
+    }
+    const item = list.splice(from, 1)[0];
+    list.splice(to, 0, item);
+    this.quickOrder = list;
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
@@ -2504,6 +2706,7 @@ export class AppStore implements McResetTarget {
       list.push(key);
     }
     this.dockModules = list;
+    this.markLayoutCustom();
     if (list.indexOf(this.module) < 0) {
       this.module = 'home';
     }
@@ -2527,6 +2730,7 @@ export class AppStore implements McResetTarget {
     const item = list.splice(from, 1)[0];
     list.splice(to, 0, item);
     this.dockModules = list;
+    this.markLayoutCustom();
     this.saveSettings();
   }
 
@@ -2652,6 +2856,102 @@ export class AppStore implements McResetTarget {
     if (this.theme === 'wall') {
       this.refreshWallAccent(uri);
     }
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  bgFileAvailable(): boolean {
+    if (this.bgUri.length === 0) {
+      return false;
+    }
+    const path = this.bgUri.replace('file://', '');
+    try {
+      return fileIo.accessSync(path);
+    } catch (error) {
+      return false;
+    }
+  }
+
+  clearBackground(): void {
+    const ctx = this.ctx;
+    if (ctx !== undefined) {
+      const path = ctx.filesDir + '/background.img';
+      try {
+        if (fileIo.accessSync(path)) {
+          fileIo.unlinkSync(path);
+        }
+      } catch (error) {
+        hilog.warn(DOMAIN, 'matchday', 'clear background failed');
+      }
+    }
+    this.bgUri = '';
+    if (this.bgSource === 'custom') {
+      this.bgSource = 'preset';
+    }
+    if (this.theme === 'wall') {
+      this.refreshWallAccent('');
+    }
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  setAppearanceMode(mode: string): void {
+    const next = sanitizeAppearanceMode(mode);
+    this.appearanceMode = next;
+    this.autoTheme = next === 'auto';
+    this.invalidatePalette();
+    this.syncAppearance();
+    this.saveSettings();
+  }
+
+  setAccentMode(mode: string): void {
+    this.accentMode = sanitizeAccentMode(mode);
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  setAccentHex(hex: string): void {
+    this.accentHex = sanitizeAccentHex(hex);
+    this.accentMode = 'preset';
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  setBgSource(source: string): void {
+    this.bgSource = sanitizeBgSourceValue(source);
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  setBgPreset(preset: string): void {
+    this.bgPreset = sanitizeBgPresetValue(preset);
+    if (this.bgSource === 'theme') {
+      this.bgSource = 'preset';
+    }
+    this.invalidatePalette();
+    this.saveSettings();
+  }
+
+  setDensity(density: string): void {
+    this.density = sanitizeDensityValue(density);
+    this.saveSettings();
+  }
+
+  setLineHeightScale(scale: number): void {
+    this.lineHeightScale = sanitizeLineHeightValue(scale);
+    this.saveSettings();
+  }
+
+  setReduceMotion(value: boolean): void {
+    this.reduceMotion = value;
+    setReduceMotion(value);
+    this.saveSettings();
+  }
+
+  setHaptic(value: boolean): void {
+    this.haptic = value;
+    setHapticEnabled(value);
+    this.saveSettings();
   }
 
   refreshWallAccent(uri: string): void {
@@ -2698,6 +2998,7 @@ export class AppStore implements McResetTarget {
     this.wallSoft = mixToward(accent, '#FFFFFF', 0.88);
     this.wallHero = mixToward(accent, '#000000', 0.72);
     setWallpaperAccent(accent);
+    this.invalidatePalette();
   }
 
   private prettyAccent(r0: number, g0: number, b0: number): string {

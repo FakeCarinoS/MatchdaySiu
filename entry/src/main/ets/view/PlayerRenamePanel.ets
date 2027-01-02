@@ -48,7 +48,7 @@ export struct PlayerRenamePanel {
           })
         Text(t('保存', 'Save'))
           .fontSize(12)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .padding({ left: 14, right: 14, top: 6, bottom: 6 })
           .backgroundColor(this.p().accent)
           .borderRadius(12)

@@ -167,6 +167,134 @@
     {
       "name": "gesture_reason",
       "value": "Used to adapt floating navigation to the hand you use"
+    },
+    {
+      "name": "settings_search_placeholder",
+      "value": "Search settings, e.g. dark, density, nav…"
+    },
+    {
+      "name": "settings_group_appearance",
+      "value": "Appearance"
+    },
+    {
+      "name": "settings_group_layout",
+      "value": "Layout & navigation"
+    },
+    {
+      "name": "settings_group_notify",
+      "value": "Notifications & data"
+    },
+    {
+      "name": "settings_group_backup_about",
+      "value": "Backup & about"
+    },
+    {
+      "name": "appearance_mode_auto",
+      "value": "Follow system"
+    },
+    {
+      "name": "appearance_mode_light",
+      "value": "Light"
+    },
+    {
+      "name": "appearance_mode_dark",
+      "value": "Dark"
+    },
+    {
+      "name": "accent_source_theme",
+      "value": "Theme"
+    },
+    {
+      "name": "accent_source_preset",
+      "value": "Preset"
+    },
+    {
+      "name": "accent_source_club",
+      "value": "Club colour"
+    },
+    {
+      "name": "accent_source_wall",
+      "value": "Wallpaper"
+    },
+    {
+      "name": "bg_source_theme",
+      "value": "Theme"
+    },
+    {
+      "name": "bg_source_preset",
+      "value": "Preset"
+    },
+    {
+      "name": "bg_source_custom",
+      "value": "Photo"
+    },
+    {
+      "name": "density_compact",
+      "value": "Compact"
+    },
+    {
+      "name": "density_standard",
+      "value": "Standard"
+    },
+    {
+      "name": "density_comfortable",
+      "value": "Comfortable"
+    },
+    {
+      "name": "line_height_compact",
+      "value": "Compact line height"
+    },
+    {
+      "name": "line_height_standard",
+      "value": "Standard line height"
+    },
+    {
+      "name": "line_height_relaxed",
+      "value": "Relaxed line height"
+    },
+    {
+      "name": "motion_reduce",
+      "value": "Reduce motion"
+    },
+    {
+      "name": "haptic_feedback",
+      "value": "Haptic feedback"
+    },
+    {
+      "name": "layout_preset_default",
+      "value": "Default"
+    },
+    {
+      "name": "layout_preset_matchday",
+      "value": "Matchday"
+    },
+    {
+      "name": "layout_preset_minimal",
+      "value": "Minimal"
+    },
+    {
+      "name": "layout_preset_custom",
+      "value": "Custom"
+    },
+    {
+      "name": "backup_title",
+      "value": "Backup & restore"
+    },
+    {
+      "name": "backup_export",
+      "value": "Generate export"
+    },
+    {
+      "name": "backup_copy",
+      "value": "Copy export"
+    },
+    {
+      "name": "backup_import",
+      "value": "Import text"
+    },
+    {
+      "name": "backup_paste",
+      "value": "Import clipboard"
     }
   ]
 }

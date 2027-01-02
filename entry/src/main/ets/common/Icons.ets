@@ -20,6 +20,8 @@ const ICONS: Record<string, McModuleIcon> = {
   'dock': { name: 'circle_grid_2x2', fill: 'circle_grid_2x2' },
   'live': { name: 'dot_radiowaves', fill: 'dot_radiowaves_message_fill' },
   'data': { name: 'doc_text', fill: 'doc_text_fill' },
+  'backup': { name: 'doc_text', fill: 'doc_text_fill' },
+  'names': { name: 'person_3', fill: 'person_3_fill' },
   'about': { name: 'info_circle', fill: 'info_circle_fill' },
 };
 

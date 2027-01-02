@@ -2,6 +2,7 @@ import { AppStore, store } from '../model/Store';
 import { McPalette, withAlpha } from '../common/Theme';
 import { SpinKit, SpinType } from '@pura/spinkit';
 import { dismissFeedFlash } from '../service/DataFeed';
+import { motionDuration } from './MotionPrefs';
 
 const FLASH_MS: number = 3600;
 
@@ -76,9 +77,9 @@ export struct DataFlashOverlay {
 
   private iconTint(): string {
     if (this.s.feedState === 'failed') {
-      return '#C0392B';
+      return this.p().danger;
     }
-    return '#2E9E6B';
+    return this.p().success;
   }
 
   build() {
@@ -86,7 +87,7 @@ export struct DataFlashOverlay {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(withAlpha('#000000', 0.26))
+        .backgroundColor(this.p().scrim)
         .onClick(() => {
           dismissFeedFlash();
         })
@@ -100,7 +101,7 @@ export struct DataFlashOverlay {
             .borderRadius(16)
             .fontSize(17)
             .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .backgroundColor(this.iconTint())
             .textAlign(TextAlign.Center)
         }
@@ -128,7 +129,7 @@ export struct DataFlashOverlay {
       .backgroundBlurStyle(this.s.cardBlur())
       .borderRadius(18)
       .border({ width: 1, color: this.s.edgeColor() })
-      .shadow({ radius: 24, color: withAlpha('#000000', 0.3), offsetY: 8 })
+      .shadow({ radius: 24, color: this.p().shadow, offsetY: 8 })
       .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.98 })
       .onClick(() => {
         dismissFeedFlash();
@@ -136,7 +137,7 @@ export struct DataFlashOverlay {
     }
     .width('100%')
     .height('100%')
-    .transition(TransitionEffect.OPACITY.animation({ duration: 180, curve: Curve.FastOutSlowIn }))
+    .transition(TransitionEffect.OPACITY.animation({ duration: motionDuration(180), curve: Curve.FastOutSlowIn }))
     .zIndex(50)
   }
 }

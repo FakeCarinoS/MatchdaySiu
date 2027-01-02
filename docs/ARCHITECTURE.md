@@ -8,7 +8,7 @@
 - **语言与 UI**：ArkTS + ArkUI 声明式 UI。
 - **状态管理**：V2 — `@ComponentV2` + `@ObservedV2` / `@Trace`，全局单一 `AppStore` 实例。
 - **数据来源**：内嵌 `rawfile/data` 快照（离线优先）+ ESPN 公开接口（联网刷新）。
-- **第三方依赖**：无运行时依赖；`@ohos/hypium`、`@ohos/hamock` 仅用于测试。
+- **第三方依赖**：`@ohos/lottie`（MIT，探索页空态动画）、`@pura/spinkit`（Apache-2.0，启动加载动画）；`@ohos/hypium`、`@ohos/hamock` 仅用于测试。
 
 ```text
 AppScope/                     应用级配置与图标
@@ -22,19 +22,32 @@ entry/src/main/
 │   ├── model/
 │   │   ├── Types.ets         所有 JSON 数据模型（interface）
 │   │   ├── Store.ets         全局 AppStore 与业务逻辑（数据加载、筛选、状态）
-│   │   ├── StoreConfig.ets   首页卡片、模块、底栏与刷新间隔常量
-│   │   ├── SettingsCodec.ets 设置读写校验、序列化与重置字段
-│   │   └── NameCatalog.ets   中文名、自定义叫法与名称规范化
-│   ├── common/               主题、国际化、图标、响应式、动效、通用按钮/标签
+│   │   ├── StoreConfig.ets   首页卡片、模块、底栏、布局预设与刷新间隔常量
+│   │   ├── SettingSchema.ets 设置项单一权威定义（默认值/校验/分组/搜索/可移植/重置范围）
+│   │   ├── SettingsCodec.ets 设置读写校验、schema v2 迁移、序列化、便携导出导入与分范围重置
+│   │   ├── NameCatalog.ets   中文名、自定义叫法、国家/球场与名称规范化
+│   │   ├── ExploreSearch.ets 探索页别名、模糊匹配与打分
+│   │   └── Radar.ets         球员/俱乐部六维雷达派生计算
+│   ├── common/               主题/视觉令牌/表面引擎/背景预设/动效偏好/共享卡片与设置原语、国际化、图标、响应式、按钮/标签、雷达/折线图、状态条、天气、提示
 │   ├── service/
 │   │   ├── Live.ets          ESPN 联网刷新与缓存
+│   │   ├── LiveCenter.ets    主队实时比赛中心（轮询/事件/终场保留与同步）
+│   │   ├── DataFeed.ets      每日快照 feed 拉取与合并
+│   │   ├── RefreshAll.ets    全量刷新编排（live + feed + fx）
+│   │   ├── Fx.ets            EUR/CNY 参考汇率
+│   │   ├── Weather.ets       Open-Meteo 地理编码与比赛天气
+│   │   ├── provider/         MatchProvider 接口与 EspnProvider 实现
 │   │   ├── Calendar.ets      系统日历写入
 │   │   ├── Reminder.ets      开赛提醒同步
 │   │   ├── Notify.ets        通知/通知栏
+│   │   ├── LiveView.ets      实况窗
+│   │   ├── Stream.ets        直播链接解析与内嵌播放
 │   │   ├── IcsExport.ets     .ics 导出（文件选择器）
 │   │   └── IcsFormat.ets     纯 iCalendar 格式化函数（无 Kit 依赖，可单测）
-│   └── view/                 主页、赛程、排名、阵容、数据、俱乐部、新闻、设置等视图
-│       └── settings/         设置中心拆出的通知/底栏/数据更新/球员叫法/数据/关于子页
+│   └── view/                 主页、赛程、排名、阵容、数据、俱乐部、新闻、探索、我的等视图
+│       ├── PlayerInsight.ets 球员雷达/生涯/身价面板
+│       ├── StreamPanel.ets   直播导入与播放浮层
+│       └── settings/         设置中心拆出的布局与导航/配置备份/通知/数据更新/球员叫法/数据/关于子页
 └── resources/
     ├── base/ dark/           资源与深色配色
     └── rawfile/              内嵌数据、队徽、联赛标志
@@ -47,7 +60,7 @@ entry/src/main/
 3. `AppStore.init()` 依次完成：
    - 读取关键快照（meta/standings/当前月赛程）并设置 `ready = true`；
    - 读取 `preferences('matchday')` 中的设置（语言、主题、主队、通知、刷新间隔等）；
-   - 分帧异步加载其余约 3.7 MB 数据（squads/clubs/transfers/market/球员名/cards/team_stats/hotnews），通过 `@Trace dataVersion` 触发已挂载视图刷新；
+   - 分帧异步加载其余数据（squads/clubs/transfers/market/球员名/cards/team_stats/hotnews/player_careers），通过 `@Trace dataVersion` 触发已挂载视图刷新；
    - 读取沙箱 `filesDir/live.json` 中的联网缓存并按数据源合并；
    - 非首页页面通过 `import lazy` 按需加载，首屏只加载主页与底栏。
 4. 首页 `Index` 根据窗口宽度与用户配置渲染左侧导航（宽屏）或底部导航（手机），并承载各模块视图。
@@ -59,11 +72,22 @@ entry/src/main/
 - 语言切换通过 `common/I18n.ets` 中的 `t(zh, en)` 与 `isEn()` 实时读取当前语言。
 - 主题与磨玻璃参数集中在 `common/Theme.ets`，由 `AppStore` 中的主题字段驱动调色板。
 
+## 主题、视觉令牌与设置基础设施
+
+- **主题注册表**：`common/Theme.ets` 为 paper/mist/night/sand/fog 各提供浅色与深色配对 `ThemeSpec`，`appearanceMode`（auto/light/dark）结合 `systemDark` 解析变体；`custom` 与 `wall` 主题生成独立调色板，不再退化到默认主题。
+- **强调色与可读性**：`resolveAccentPalette()` 支持 `theme/preset/club/wall` 来源，派生柔和底色、Hero 背景与导航选中态，并用亮度对比度自动校正/回退。
+- **表面引擎**：`common/SurfaceEngine.ets` 为纯函数，`AppStore.surface*()/edgeColor()/cardEffect()/bgBlur()` 只保存配置并委托计算；`common/Backgrounds.ets` 提供纯色/渐变/纹理预设与自定义壁纸回退。
+- **视觉令牌**：`common/VisualTokens.ets` 提供紧凑/标准/舒适三档密度、字号缩放与行高系数；`common/MotionPrefs.ets` 同步减弱动效/触感偏好；共享组件 `McCard`/`McSettingRows` 统一消费主题、表面与令牌。
+- **设置单一权威定义**：`model/SettingSchema.ets` 登记每个持久化设置项的默认值、校验、分组、页面、标签、关键词、可移植与重置归属；`SettingsCodec` 消费该定义并支持 schema v2，修复 `proxy` 未序列化与 `glow` 读回不一致。
+- **便携配置**：`SettingsBackupPage` 通过剪贴板/文本区导出导入 `{ schemaVersion: 2, kind: 'matchdaysiu-settings', settings }`，仅包含外观、布局、通知与数据偏好，排除缓存/已读/收藏/搜索历史/自定义叫法/直播链接/个人资料/壁纸/快照。
+- **布局自定义**：`StoreConfig.LAYOUT_PRESETS`（默认/观赛/极简）配合 `layoutPreset` 与 `quickOrder`，手动调整布局字段自动标记为 `custom`；`SettingsDockPage` 管理布局预设、首页卡片、快捷入口与导航模块。
+- **回归测试**：主题配对、强调色对比度、表面边界、视觉令牌、动效偏好、背景解析、布局预设、搜索、便携配置与 v1→v2 迁移/重置均有 Hypium 单测覆盖。
+
 ## 数据与网络
 
 - **内嵌快照**：`resources/rawfile/data/matches/YYYY-MM.json` 按月分片，`meta.json` 保存赛季、赛事、主队列表与月度索引；其余 JSON 按模块拆分，按需加载（例如球员照片分片 `player_photos_N.json`）。
 - **联网刷新**：`service/Live.ets` 只做编排（主队联赛优先、分批请求、缓存写入、提醒同步、时间戳语义），具体抓取交给可插拔的 `MatchProvider`：
-  - `service/provider/MatchProvider.ets` 定义 `fetchFixtures` / `fetchStandings` / `fetchNews` / `abort` 接口；
+  - `service/provider/MatchProvider.ets` 定义 `fetchFixtures` / `fetchStandings` / `fetchNews` / `fetchSummary` / `abort` 接口；
   - `service/provider/EspnProvider.ets` 是 ESPN 实现，内部维护主站与镜像候选列表，单次请求失败后自动切换到另一候选；未来接入 Football-Data.org / TheSportsDB 只需新增实现并在 `createProvider()` 注册。
   - 刷新全部失败时保留原有数据与上次成功时间戳，不覆盖 `liveAt`，页面继续使用内嵌快照；三方页面通过 `dataStampText()` 显示数据时间。
 - **缓存隔离**：缓存记录数据源与时间戳，启动时根据当前镜像配置决定是否恢复。

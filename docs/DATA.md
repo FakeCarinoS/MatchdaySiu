@@ -55,6 +55,13 @@
 - 比赛天气：Open-Meteo Geocoding（主场城市/球场/球队名回退） + Forecast（16 天逐时，取开球最近小时）；仅在未开赛/进行中且开球在预报窗口内展示，缓存于应用进程内，失败静默不展示。
 - 参考汇率：Frankfurter（EUR→CNY），结果与日期持久化到设置，失败保留上次值或默认 7.8；仅作参考换算，原始身价仍以欧元展示。
 
+## 设置数据与可移植配置
+
+- 设置持久化于 `@kit.ArkData` preferences（`matchday` → `settings`），当前 `schemaVersion` 为 2；旧版 v1 设置自动迁移，兼容 `autoTheme`、`dockAutoHide`、`espn_mirror` 与 `glow` 的多态取值。
+- 权威定义位于 `model/SettingSchema.ets`，覆盖主题/外观模式/强调色/背景/材质/密度/行高/动效/触感/布局/快捷入口/通知/联网/代理/主队与个人数据；新增字段须同时登记默认值、校验与重置范围。
+- 分范围重置：外观只重置主题、强调色、背景、材质、字号、密度与动效；布局只重置首页卡片、导航模式/模块、快捷入口与预设标记；两者都不会清除收藏、已读新闻、搜索历史、自定义叫法、直播链接与缓存。
+- 便携配置（备份页导出/导入）格式：`{ "schemaVersion": 2, "kind": "matchdaysiu-settings", "settings": { ... } }`，仅包含可移植白名单键（外观/布局/通知/数据偏好与代理地址），不包含 `nickname`、`avatar`、`fav*`、`readNews`、`searchHistory`、`recentViews`、`bgUri` 与快照缓存；导入时校验版本/类型/范围，未知或非可移植键忽略并返回应用/修正/忽略摘要。
+
 ## 联网缓存
 
 - 实时数据缓存位置：应用沙箱 `filesDir/live.json`；每日快照缓存：`filesDir/feed.json`。

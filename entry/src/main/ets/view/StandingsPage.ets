@@ -2,6 +2,7 @@ import { McStandingRow } from '../model/Types';
 import { AppStore, store } from '../model/Store';
 import { compLabel, t, teamName } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
@@ -15,6 +16,10 @@ export struct StandingsPage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private homeIndex(): number {
@@ -92,9 +97,9 @@ export struct StandingsPage {
         return this.p().accent;
       }
       if (rank <= 24) {
-        return '#2D7DD2';
+        return this.p().info;
       }
-      return '#C0392B';
+      return this.p().danger;
     }
     const n = this.total();
     if (this.isChampionship()) {
@@ -102,10 +107,10 @@ export struct StandingsPage {
         return this.p().accent;
       }
       if (rank <= 6) {
-        return '#2D7DD2';
+        return this.p().info;
       }
       if (n >= 18 && rank > n - 3) {
-        return '#C0392B';
+        return this.p().danger;
       }
       return withAlpha(this.p().ink, 0.35);
     }
@@ -113,16 +118,16 @@ export struct StandingsPage {
       return this.p().accent;
     }
     if (rank === 5) {
-      return '#2D7DD2';
+      return this.p().info;
     }
     if (rank === 6) {
-      return '#0F766E';
+      return this.p().success;
     }
     if (n >= 18 && rank === n - 2) {
-      return '#B26B00';
+      return this.p().warning;
     }
     if (n >= 18 && rank > n - 2) {
-      return '#C0392B';
+      return this.p().danger;
     }
     return withAlpha(this.p().ink, 0.35);
   }
@@ -308,7 +313,7 @@ export struct StandingsPage {
         .width('100%')
       }
       .width('100%')
-      .padding(14)
+      .padding(this.tk().cardPadding)
       .backgroundColor(this.s.surface())
       .backgroundEffect(this.s.cardEffect())
       .backgroundBlurStyle(this.s.cardBlur())
@@ -397,16 +402,16 @@ export struct StandingsPage {
       Flex({ wrap: FlexWrap.Wrap }) {
         if (this.isUcl()) {
           Text(`● ${t('1-8 直接晋级16强', '1-8 direct to R16')}`).fontSize(9).fontColor(this.p().accent)
-          Text(`● ${t('9-24 附加赛', '9-24 play-off')}`).fontSize(9).fontColor('#2D7DD2')
-          Text(`● ${t('25-36 出局', '25-36 out')}`).fontSize(9).fontColor('#C0392B')
+          Text(`● ${t('9-24 附加赛', '9-24 play-off')}`).fontSize(9).fontColor(this.p().info)
+          Text(`● ${t('25-36 出局', '25-36 out')}`).fontSize(9).fontColor(this.p().danger)
         } else {
           Text(`● ${t('欧冠区', 'UCL')}`).fontSize(9).fontColor(this.p().accent).margin({ right: 8 })
-          Text(`● ${t('欧联区', 'UEL')}`).fontSize(9).fontColor('#2D7DD2').margin({ right: 8 })
-          Text(`● ${t('欧会杯', 'UECL')}`).fontSize(9).fontColor('#0F766E').margin({ right: 8 })
+          Text(`● ${t('欧联区', 'UEL')}`).fontSize(9).fontColor(this.p().info).margin({ right: 8 })
+          Text(`● ${t('欧会杯', 'UECL')}`).fontSize(9).fontColor(this.p().success).margin({ right: 8 })
           if (this.total() >= 18) {
-            Text(`● ${t('保级附加赛', 'Play-off')}`).fontSize(9).fontColor('#B26B00').margin({ right: 8 })
+            Text(`● ${t('保级附加赛', 'Play-off')}`).fontSize(9).fontColor(this.p().warning).margin({ right: 8 })
           }
-          Text(`● ${t('降级区', 'Relegation')}`).fontSize(9).fontColor('#C0392B')
+          Text(`● ${t('降级区', 'Relegation')}`).fontSize(9).fontColor(this.p().danger)
         }
         Blank()
         Text(t('数据为编译期快照', 'Bundled snapshot')).fontSize(9).fontColor(this.p().muted).margin({ left: 8 })

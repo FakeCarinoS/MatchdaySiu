@@ -1,4 +1,5 @@
 import lottie, { AnimationItem } from '@ohos/lottie';
+import { AppStore, store } from '../model/Store';
 
 let lottieSeq: number = 0;
 
@@ -7,6 +8,7 @@ export struct McLottie {
   @Param lottiePath: string = '';
   @Param lottieSize: number = 64;
   @Param lottieLoop: boolean = true;
+  @Local s: AppStore = store();
   private renderingSettings: RenderingContextSettings = new RenderingContextSettings(true);
   private canvasContext: CanvasRenderingContext2D = new CanvasRenderingContext2D(this.renderingSettings);
   private animateItem: AnimationItem | undefined = undefined;
@@ -30,7 +32,7 @@ export struct McLottie {
   }
 
   private startAnimation(): void {
-    if (this.started || this.lottiePath.length === 0) {
+    if (this.started || this.lottiePath.length === 0 || this.s.reduceMotion) {
       return;
     }
     this.started = true;

@@ -174,3 +174,90 @@ export function transferTypeLabel(raw: string): string {
   const hit = TRANSFER_TYPE_ZH[raw];
   return hit === undefined ? raw : hit;
 }
+
+export function appearanceModeLabel(mode: string): string {
+  if (mode === 'auto') {
+    return t('跟随系统', 'Follow system');
+  }
+  if (mode === 'dark') {
+    return t('深色', 'Dark');
+  }
+  return t('浅色', 'Light');
+}
+
+export function accentModeLabel(mode: string): string {
+  if (mode === 'preset') {
+    return t('预设色板', 'Preset');
+  }
+  if (mode === 'club') {
+    return t('主队主色', 'Club colour');
+  }
+  if (mode === 'wall') {
+    return t('壁纸取色', 'Wallpaper');
+  }
+  return t('跟随主题', 'Theme');
+}
+
+export function bgSourceLabel(source: string): string {
+  if (source === 'preset') {
+    return t('背景预设', 'Preset');
+  }
+  if (source === 'custom') {
+    return t('自定义照片', 'Photo');
+  }
+  return t('跟随主题', 'Theme');
+}
+
+export function densityLabel(density: string): string {
+  if (density === 'compact') {
+    return t('紧凑', 'Compact');
+  }
+  if (density === 'comfortable') {
+    return t('舒适', 'Comfortable');
+  }
+  return t('标准', 'Standard');
+}
+
+export function lineHeightLabel(scale: number): string {
+  if (scale <= 1.08) {
+    return tr('line_height_compact', '紧凑行高', 'Compact line height');
+  }
+  if (scale <= 1.22) {
+    return tr('line_height_standard', '标准行高', 'Standard line height');
+  }
+  return tr('line_height_relaxed', '宽松行高', 'Relaxed line height');
+}
+
+export function layoutPresetName(id: string): string {
+  if (id === 'default') {
+    return tr('layout_preset_default', '默认', 'Default');
+  }
+  if (id === 'matchday') {
+    return tr('layout_preset_matchday', '观赛', 'Matchday');
+  }
+  if (id === 'minimal') {
+    return tr('layout_preset_minimal', '极简', 'Minimal');
+  }
+  return tr('layout_preset_custom', '自定义', 'Custom');
+}
+
+export function settingsSearchPlaceholder(): string {
+  return tr('settings_search_placeholder', '搜索设置项，如深色、密度、导航…',
+    'Search settings, e.g. dark, density, nav…');
+}
+
+export function backupActionLabel(action: string): string {
+  if (action === 'export') {
+    return tr('backup_export', '生成导出文本', 'Generate export');
+  }
+  if (action === 'copy') {
+    return tr('backup_copy', '复制导出文本', 'Copy export');
+  }
+  if (action === 'import') {
+    return tr('backup_import', '导入文本区', 'Import text');
+  }
+  if (action === 'paste') {
+    return tr('backup_paste', '从剪贴板导入', 'Import clipboard');
+  }
+  return tr('backup_title', '配置备份与恢复', 'Backup & restore');
+}

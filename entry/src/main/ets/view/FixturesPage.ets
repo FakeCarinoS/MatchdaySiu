@@ -5,6 +5,7 @@ import { addMatchToCalendar, McCalendarEvent } from '../service/Calendar';
 import { AppStore, store } from '../model/Store';
 import { compLabel, isEn, t, teamName, weekLabel } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { isExpanded, isRail, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { refreshEverything } from '../service/RefreshAll';
@@ -184,6 +185,10 @@ export struct FixturesPage {
     return this.s.themePalette();
   }
 
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
+  }
+
   private detailEvents(): McEvent[] {
     const m = this.detailMatch;
     if (m === undefined) {
@@ -278,13 +283,13 @@ export struct FixturesPage {
 
   private outcomeColor(kind: string): string {
     if (kind === 'win') {
-      return '#1C674D';
+      return this.p().success;
     }
     if (kind === 'draw') {
-      return '#8A8F98';
+      return this.p().muted;
     }
     if (kind === 'loss') {
-      return '#C0392B';
+      return this.p().danger;
     }
     return '';
   }
@@ -544,10 +549,10 @@ export struct FixturesPage {
   private kindColor(e: McEvent): string {
     const kind = e.kind ?? '';
     if (kind === 'yellow_card') {
-      return '#E3B300';
+      return this.p().warning;
     }
     if (kind === 'red_card') {
-      return '#D93A3A';
+      return this.p().danger;
     }
     if (kind.indexOf('goal') >= 0) {
       return this.p().accent;
@@ -792,7 +797,7 @@ export struct FixturesPage {
         Column({ space: 2 }) {
         SymbolGlyph(this.isFav(m) ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'))
           .fontSize(18)
-          .fontColor([this.isFav(m) ? '#E0B23C' : this.p().inkSoft])
+          .fontColor([this.isFav(m) ? this.p().warning : this.p().inkSoft])
         Text(this.isFav(m) ? t('已收藏', 'Saved') : t('收藏', 'Save'))
           .fontSize(8)
           .fontColor(this.p().muted)
@@ -800,10 +805,10 @@ export struct FixturesPage {
       .width(54)
       .height(61)
       .justifyContent(FlexAlign.Center)
-      .backgroundColor(this.isFav(m) ? withAlpha('#E0B23C', 0.18) : withAlpha(this.p().card, 0.96))
+      .backgroundColor(this.isFav(m) ? withAlpha(this.p().warning, 0.18) : withAlpha(this.p().card, 0.96))
       .backgroundBlurStyle(this.s.cardBlur())
       .borderRadius(12)
-      .border({ width: 1, color: this.isFav(m) ? withAlpha('#E0B23C', 0.45) : this.s.edgeColor() })
+      .border({ width: 1, color: this.isFav(m) ? withAlpha(this.p().warning, 0.45) : this.s.edgeColor() })
         .onClick(() => {
           this.s.favMatchToggle(this.favId(m));
           this.swipeKey = '';
@@ -864,7 +869,7 @@ export struct FixturesPage {
           if (this.isFav(m)) {
             SymbolGlyph($r('sys.symbol.star_fill'))
               .fontSize(12)
-              .fontColor(['#E0B23C'])
+              .fontColor([this.p().warning])
           }
         }
         .width('100%')
@@ -1114,11 +1119,11 @@ export struct FixturesPage {
               Row({ space: 6 }) {
                 Text('▶')
                   .fontSize(12)
-                  .fontColor(Color.White)
+                  .fontColor(this.p().onAccent)
                 Text(t('观看直播', 'Watch live'))
                   .fontSize(13)
                   .fontWeight(FontWeight.Bold)
-                  .fontColor(Color.White)
+                  .fontColor(this.p().onAccent)
               }
               .layoutWeight(1)
               .height(42)
@@ -1185,7 +1190,7 @@ export struct FixturesPage {
               if (this.streamError.length > 0) {
                 Text(this.streamError)
                   .fontSize(10)
-                  .fontColor('#C0392B')
+                  .fontColor(this.p().danger)
                   .width('100%')
               }
               Text(t('支持在网页内可播放的公开直播页；需要登录或专用客户端的平台若无法内嵌，可点“浏览器”外跳观看。',
@@ -1197,7 +1202,7 @@ export struct FixturesPage {
                 if (this.streamOfCurrent() !== undefined) {
                   Text(t('移除这个直播链接', 'Remove this stream link'))
                     .fontSize(11)
-                    .fontColor('#C0392B')
+                    .fontColor(this.p().danger)
                     .onClick(() => {
                       this.removeCurrentStream();
                     })
@@ -1224,7 +1229,7 @@ export struct FixturesPage {
                 }
                 Text(t('保存', 'Save'))
                   .fontSize(12)
-                  .fontColor(Color.White)
+                  .fontColor(this.p().onAccent)
                   .padding({ left: 14, right: 14, top: 7, bottom: 7 })
                   .backgroundColor(this.p().accent)
                   .borderRadius(12)
@@ -1550,10 +1555,10 @@ export struct FixturesPage {
         Text(this.cdText.length > 0 ? this.cdText : '—')
           .fontSize(12)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .padding({ left: 12, right: 12, top: 6, bottom: 6 })
           .borderRadius(14)
-          .backgroundColor(this.cdText.indexOf('TBD') >= 0 ? '#B77A1E' : this.p().accent)
+          .backgroundColor(this.cdText.indexOf('TBD') >= 0 ? this.p().warning : this.p().accent)
         Blank()
         McChip({
           label: t('提醒', 'Remind'),
@@ -1580,8 +1585,8 @@ export struct FixturesPage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
-    .borderRadius(18)
+    .padding(this.tk().cardPadding)
+    .borderRadius(this.tk().cardRadius)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -1635,8 +1640,8 @@ export struct FixturesPage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
-    .borderRadius(18)
+    .padding(this.tk().cardPadding)
+    .borderRadius(this.tk().cardRadius)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -2003,9 +2008,9 @@ export struct FixturesPage {
           Text(t('主队赛果', 'Club results'))
             .fontSize(10)
             .fontColor(this.p().muted)
-          this.legendDot('#1C674D', `${t('胜', 'W')} ${this.stats().win}`)
-          this.legendDot('#8A8F98', `${t('平', 'D')} ${this.stats().draw}`)
-          this.legendDot('#C0392B', `${t('负', 'L')} ${this.stats().loss}`)
+          this.legendDot(this.p().success, `${t('胜', 'W')} ${this.stats().win}`)
+          this.legendDot(this.p().muted, `${t('平', 'D')} ${this.stats().draw}`)
+          this.legendDot(this.p().danger, `${t('负', 'L')} ${this.stats().loss}`)
         }
         .width('100%')
         .padding({ left: 4, right: 4 })
@@ -2039,7 +2044,7 @@ export struct FixturesPage {
               ForEach(this.s.months(), (key: string) => {
                 Text(monthTitleOf(key))
                   .fontSize(10)
-                  .fontColor(this.monthPicked === key ? Color.White : this.p().inkSoft)
+                  .fontColor(this.monthPicked === key ? this.p().onAccent : this.p().inkSoft)
                   .padding({ left: 9, right: 9, top: 4, bottom: 4 })
                   .backgroundColor(this.monthPicked === key ? this.p().accent : this.p().chip)
                   .borderRadius(9)
@@ -2063,7 +2068,7 @@ export struct FixturesPage {
       .backgroundColor(this.p().card)
       .borderRadius(16)
       .border({ width: 1, color: this.s.edgeColor() })
-      .shadow({ radius: 18, color: withAlpha('#000000', 0.32), offsetY: 6 })
+      .shadow({ radius: 18, color: this.p().shadow, offsetY: 6 })
     }
     .width('100%')
     .padding({ left: 16, right: 16 })
@@ -2089,7 +2094,7 @@ export struct FixturesPage {
     .backgroundBlurStyle(this.s.cardBlur())
     .borderRadius(21)
     .border({ width: 1, color: this.s.edgeColor() })
-    .shadow({ radius: 12, color: withAlpha('#000000', 0.22), offsetY: 4 })
+    .shadow({ radius: 12, color: this.p().shadow, offsetY: 4 })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
     .onClick(onTap)
   }
@@ -2214,7 +2219,7 @@ export struct FixturesPage {
           }
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -2249,7 +2254,7 @@ export struct FixturesPage {
                 if (this.hasActiveFilters()) {
                   Text(t('清空筛选', 'Clear filters'))
                     .fontSize(12)
-                    .fontColor(Color.White)
+                    .fontColor(this.p().onAccent)
                     .padding({ left: 16, right: 16, top: 7, bottom: 7 })
                     .backgroundColor(this.p().accent)
                     .borderRadius(14)

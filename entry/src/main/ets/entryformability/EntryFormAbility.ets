@@ -15,17 +15,31 @@ export default class EntryFormAbility extends FormExtensionAbility {
       'score': 'VS',
       'meta': '',
       'matchId': '',
+      'bg': '#F1F3F5',
+      'card': '#FFFFFF',
+      'ink': '#182431',
+      'inkSoft': '#4E5969',
+      'muted': '#8A9199',
+      'line': '#E6E8EB',
+      'accent': '#0A59F7',
+      'accentSoft': '#E8F0FE',
+      'onAccent': '#FFFFFF',
+      'dark': '0',
     };
     try {
       const prefs = preferences.getPreferencesSync(this.context, { name: 'matchday' });
       const raw = prefs.getSync('card_cache', '') as string;
       if (raw.length > 0) {
         const map = JSON.parse(raw) as Record<string, string>;
-        out['home'] = map['home'] ?? out['home'];
-        out['away'] = map['away'] ?? out['away'];
-        out['score'] = map['score'] ?? out['score'];
-        out['meta'] = map['meta'] ?? out['meta'];
-        out['matchId'] = map['matchId'] ?? out['matchId'];
+        const keys: string[] = ['home', 'away', 'score', 'meta', 'matchId', 'bg', 'card', 'ink', 'inkSoft',
+          'muted', 'line', 'accent', 'accentSoft', 'onAccent', 'dark'];
+        for (let i = 0; i < keys.length; i++) {
+          const key = keys[i];
+          const value = map[key];
+          if (value !== undefined && value.length > 0) {
+            out[key] = value;
+          }
+        }
       }
     } catch (error) {
       hilog.warn(DOMAIN, TAG, 'read card cache failed');

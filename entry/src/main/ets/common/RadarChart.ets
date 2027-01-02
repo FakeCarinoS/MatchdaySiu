@@ -21,7 +21,7 @@ export struct RadarChart {
     this.draw();
   }
 
-  @Monitor('s.theme')
+  @Monitor('s.theme', 's.appearanceMode', 's.systemDark', 's.accentMode', 's.accentHex')
   onThemeChanged(): void {
     this.draw();
   }

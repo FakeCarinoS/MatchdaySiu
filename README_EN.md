@@ -10,7 +10,7 @@
 [![Version](https://img.shields.io/badge/Version-0.1.6-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
-A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues plus the Champions League, works fully offline, can refresh live data from ESPN, and exports your club's fixtures to an `.ics` calendar.
+A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues, the EFL Championship and the Champions League, works fully offline, refreshes live data from ESPN (including a live match centre), supports daily snapshot updates, match weather, EUR/CNY reference rates, player radar/career insights, and exports fixtures to an `.ics` calendar.
 
 ## Companion Apps
 
@@ -60,7 +60,7 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 | Club | Club profile (full name, city, stadium capacity, coach, squad size, total value, website, primary colour) and trophy room |
 | News | Embedded news feed; unread badges and read state persisted; in-app Web reader (hides clutter, follows font scale) with the system browser as a secondary option |
 | Live streams | Share a live page from the browser or paste a link and attach it to a match; watch from match details in a full-screen in-app Web player (with browser fallback); manage saved links from Me |
-| Settings | Chinese / English, three themes, three density levels, frosted glass toggle, home team switch, custom background image, live status, ESPN mirror URL, refresh interval, `.ics` export, reset to defaults |
+| Settings | Chinese / English, searchable grouped settings with value summaries, five themes with paired light/dark palettes and follow-system mode, accent colour (theme/preset/club/wallpaper), background presets/custom photo/veil/ambient glow, three density levels, line height and text size, reduce motion and haptic toggles, layout presets and home card/navigation/shortcut ordering and visibility, portable backup export/import, live status, proxy/mirror, `.ics` export, scoped reset to defaults |
 
 - **Offline first**: all static data (fixtures, standings, squads, players, news snapshot, club and league crests) is bundled in `rawfile`, so the app is fully usable on first launch.
 - **Live updates**: scores, standings and news are refreshed through a pluggable `MatchProvider` (currently `EspnProvider`, with automatic ESPN / mirror fallback) and cached in the app sandbox; screens show the data timestamp.
@@ -72,39 +72,47 @@ A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your
 - **Adaptive layout**: wide screens (≥ 820vp, tablet / 2-in-1) use a side navigation bar plus content area; phones use a seven-item bottom navigation bar.
 - **Window modes**: full screen, split screen and floating window supported; minimum window size 360 × 480vp.
 - **Internationalization**: built-in Chinese / English, switchable instantly in Settings.
-- **Themes & density**: three themes, three density levels, frosted glass and a custom background image.
+- **Themes & personalization**: five built-in themes with paired light/dark palettes and follow-system mode; accent colour, background presets, custom wallpaper, three density levels, text size/line height, reduce motion, haptics and layout presets all preview live and persist.
 
 ## Architecture
 
 - **Language & framework**: ArkTS + ArkUI declarative UI, Stage model, API 26 (HarmonyOS 26.0.0).
 - **State management**: `@ComponentV2` + `@ObservedV2` / `@Trace` throughout; global state lives in `model/Store.ets`.
-- **Local persistence**: `@kit.ArkData` preferences (`matchday`) for settings and read state; `filesDir/live.json` caches live data.
-- **Networking**: `@kit.NetworkKit` HTTP against ESPN score / standings / news endpoints, with a configurable mirror.
+- **Local persistence**: `@kit.ArkData` preferences (`matchday`) for settings, read state, search history and FX rate; `filesDir/live.json` caches live data and `filesDir/feed.json` caches daily snapshots.
+- **Networking**: `@kit.NetworkKit` HTTP against ESPN score / standings / news / match-summary endpoints (with configurable mirror), Open-Meteo weather and Frankfurter exchange rates.
 - **Files & export**: `@kit.CoreFileKit` for sandbox files, the system file picker for `.ics` export, and the system image picker for the background image.
-- **No third-party runtime dependencies**: system Kits only; `hypium` / `hamock` are test dependencies.
+- **Third-party dependencies**: `@ohos/lottie` (MIT) and `@pura/spinkit` (Apache-2.0) for loading/empty-state motion; `hypium` / `hamock` for tests.
+- **Data pipeline**: `scripts/` provides Championship ingestion, Chinese-name merging, career/feed generation, icon generation and release helpers; `.github/workflows/` runs repository checks and the daily feed.
 
 ## Project Structure
 
 ```text
 harmony-app/
-├── AppScope/                              # App-level config and resources (bundle, icon, name)
+├── AppScope/                              # App-level config and resources (bundle, layered icon, name)
 ├── entry/                                 # Main entry module
 │   └── src/main/
 │       ├── ets/
-│       │   ├── common/                    # Theme, i18n, responsive helpers, icons, motion
-│       │   ├── entryability/              # EntryAbility
+│       │   ├── common/                    # Theme, i18n, motion, buttons/chips, radar/line charts, status bar, weather, hints
+│       │   ├── entryability/              # EntryAbility and deep-link/share parsing
 │       │   ├── entrybackupability/        # Backup extension
-│       │   ├── model/                     # Data models (Types.ets) and global state (Store.ets)
+│       │   ├── entryformability/          # Form card extension
+│       │   ├── widget/                    # Form card pages
+│       │   ├── model/                     # Types, Store, SettingsCodec, NameCatalog, ExploreSearch, Radar
 │       │   ├── pages/                     # Page entry (Index.ets)
-│       │   ├── service/                   # Calendar, reminders, notifications, ICS export, live refresh
-│       │   └── view/                      # Home, Fixtures, Standings, Squad, Team Data, Club, News, Settings
+│       │   ├── service/                   # Live/LiveCenter/DataFeed/Fx/Weather/RefreshAll, providers, calendar/reminder/notify/LiveView/stream/ICS
+│       │   └── view/                      # Home, Fixtures, Standings, Squad, Team Data, Club, News, Explore, Profile, Settings, insight panels
+│       ├── test/                          # Hypium local tests
 │       ├── resources/
-│       │   ├── base/ dark/                # Strings, colors, icons and other resources
+│       │   ├── base/ dark/                # Strings, colors, icons, form resources
 │       │   └── rawfile/
-│       │       ├── data/                  # Bundled JSON data snapshot
-│       │       ├── logos/ logos_small/    # Club crests (111 clubs)
-│       │       └── leagues/               # League logos (12 files, light and dark)
+│       │       ├── data/                  # Bundled JSON snapshot (careers, timelines, etc.)
+│       │       ├── logos/ logos_small/    # Club crests (120 clubs)
+│       │       └── leagues/               # League logos (14 files, light and dark)
 │       └── module.json5                   # Module config and permission declarations
+├── feed/                                  # Daily update manifest/snapshot
+├── scripts/                               # Ingestion, localization, career/feed/icon generation, release helpers
+├── docs/                                  # Architecture/data/performance/release/design source (design/appicon.png)
+├── .github/workflows/                     # CI checks and daily feed
 ├── build-profile.json5                    # Build config (remove signing info before publishing)
 ├── oh-package.json5                       # Project dependencies
 └── hvigor/ hvigorfile.ts                  # Hvigor build scripts
@@ -172,8 +180,11 @@ The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provide
 
 ## Related Docs
 
+- [Docs index](docs/README.md) (Chinese)
 - [Architecture](docs/ARCHITECTURE.md) (Chinese)
 - [Data notes](docs/DATA.md) (Chinese)
+- [Scripts](scripts/README.md) (Chinese)
+- [Daily feed](feed/README.md) (Chinese)
 - [Changelog](CHANGELOG.md)
 - [Third-party NOTICE](NOTICE)
 - [Contributing](CONTRIBUTING.md)

@@ -21,7 +21,7 @@ export struct RadarCompareChart {
   }
 
   private colorB(): string {
-    return '#E07A2D';
+    return this.s.themePalette().warning;
   }
 
   private p(): McPalette {
@@ -38,7 +38,7 @@ export struct RadarCompareChart {
     this.draw();
   }
 
-  @Monitor('s.theme')
+  @Monitor('s.theme', 's.appearanceMode', 's.systemDark', 's.accentMode', 's.accentHex')
   onThemeChanged(): void {
     this.draw();
   }
@@ -197,7 +197,7 @@ export struct RadarCompareChart {
       ctx.textBaseline = 'middle';
       ctx.fillText(a.label, left, y);
       const barLen = Math.abs(delta) / 100 * halfWidth;
-      const barColor = delta >= 0 ? this.colorA() : '#2D7DD2';
+      const barColor = delta >= 0 ? this.colorA() : p.info;
       ctx.fillStyle = barColor;
       ctx.globalAlpha = 0.85;
       if (delta >= 0) {
@@ -206,7 +206,7 @@ export struct RadarCompareChart {
         ctx.fillRect(centerX - Math.max(2, barLen), y - 5, Math.max(2, barLen), 10);
       }
       ctx.globalAlpha = 1;
-      ctx.fillStyle = delta >= 0 ? this.colorA() : '#2D7DD2';
+      ctx.fillStyle = delta >= 0 ? this.colorA() : p.info;
       ctx.textAlign = 'left';
       ctx.fillText(`${delta >= 0 ? '+' : ''}${delta}`, centerX + halfWidth + 10, y);
     }
@@ -304,7 +304,7 @@ export struct RadarCompareChart {
             .fontSize(9.5)
             .fontWeight(FontWeight.Medium)
             .fontColor(index < this.radarB.axes.length && axis.value >= this.radarB.axes[index].value
-              ? this.colorA() : '#2D7DD2')
+              ? this.colorA() : this.p().info)
             .width(40)
             .textAlign(TextAlign.End)
         }

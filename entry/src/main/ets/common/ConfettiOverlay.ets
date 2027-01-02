@@ -39,6 +39,10 @@ export struct ConfettiOverlay {
     if (this.trigger <= 0) {
       return;
     }
+    if (this.s.reduceMotion) {
+      this.s.celebration = 0;
+      return;
+    }
     this.startAt = Date.now();
     this.timer = setInterval(() => {
       const progress = (Date.now() - this.startAt) / 950;
@@ -61,10 +65,10 @@ export struct ConfettiOverlay {
     }
     const colors: string[] = [
       this.p().accent,
-      '#FFC857',
-      '#2D7DD2',
-      '#FF6B6B',
-      '#4ECDC4',
+      this.p().warning,
+      this.p().info,
+      this.p().danger,
+      this.p().success,
     ];
     const cx = w / 2;
     const cy = h * 0.4;

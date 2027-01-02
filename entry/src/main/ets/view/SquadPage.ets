@@ -2,6 +2,7 @@
 import { AppStore, store } from '../model/Store';
 import { posLabel, t } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { PlayerCard } from './PlayerCard';
@@ -32,6 +33,10 @@ export struct SquadPage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   aboutToAppear(): void {
@@ -351,37 +356,37 @@ export struct SquadPage {
             .height(38)
             .borderRadius(19)
             .objectFit(ImageFit.Cover)
-            .border({ width: 2, color: withAlpha('#FFFFFF', 0.9) })
+            .border({ width: 2, color: withAlpha(this.p().onAccent, 0.9) })
         } else {
           Text(this.s.playerShort(player.id ?? '', player.name ?? '').substring(0, 1))
             .width(38)
             .height(38)
             .borderRadius(19)
-            .fontSize(15)
+            .fontSize(this.tk().sectionTitle)
             .fontWeight(FontWeight.Medium)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .backgroundColor(this.p().accent)
-            .border({ width: 2, color: withAlpha('#FFFFFF', 0.9) })
+            .border({ width: 2, color: withAlpha(this.p().onAccent, 0.9) })
             .textAlign(TextAlign.Center)
         }
         Text(player.jersey ?? '')
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
-          .backgroundColor(withAlpha('#000000', 0.7))
+          .fontColor(this.p().onAccent)
+          .backgroundColor(this.p().scrim)
           .borderRadius(8)
           .padding({ left: 5, right: 5, top: 1, bottom: 1 })
           .offset({ x: 3, y: 3 })
       }
       Text(this.shortName(player))
         .fontSize(9)
-        .fontColor(withAlpha('#FFFFFF', 0.96))
+        .fontColor(this.p().heroInk)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width(62)
         .textAlign(TextAlign.Center)
         .padding({ left: 4, right: 4, top: 1, bottom: 1 })
-        .backgroundColor(withAlpha('#000000', 0.34))
+        .backgroundColor(withAlpha(this.p().heroBg, 0.72))
         .borderRadius(5)
     }
     .width(64)
@@ -446,11 +451,11 @@ export struct SquadPage {
         .onClick(() => {
           this.clearPopover();
         })
-      if (this.s.theme === 'night') {
+      if (this.s.resolvedDark()) {
         Column()
           .width('100%')
           .height('100%')
-          .backgroundColor(withAlpha('#000000', 0.3))
+          .backgroundColor(this.p().scrim)
           .onClick(() => {
             this.clearPopover();
           })
@@ -517,21 +522,21 @@ export struct SquadPage {
           .borderRadius(17)
           .fontSize(13)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .textAlign(TextAlign.Center)
           .backgroundColor(this.p().accent)
-          .border({ width: 2, color: withAlpha('#FFFFFF', 0.9) })
-          .shadow({ radius: 6, color: withAlpha('#000000', 0.24), offsetY: 2 })
+          .border({ width: 2, color: withAlpha(this.p().onAccent, 0.9) })
+          .shadow({ radius: 6, color: this.p().shadow, offsetY: 2 })
         if (player.came_on ?? false) {
           Text('↑')
             .fontSize(9)
             .fontWeight(FontWeight.Bold)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .width(14)
             .height(14)
             .borderRadius(7)
             .textAlign(TextAlign.Center)
-            .backgroundColor('#1C674D')
+            .backgroundColor(this.p().success)
             .offset({ x: 3, y: 2 })
         }
       }
@@ -672,7 +677,7 @@ export struct SquadPage {
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -687,7 +692,7 @@ export struct SquadPage {
           .textAlign(TextAlign.Center)
           .padding({ left: 12, right: 12, top: 5, bottom: 5 })
           .borderRadius(9)
-          .backgroundColor(withAlpha('#04170F', 0.34))
+          .backgroundColor(withAlpha(this.p().heroBg, 0.34))
 
         if (this.tab === 'last' && this.subs().length > 0) {
           this.benchSection()

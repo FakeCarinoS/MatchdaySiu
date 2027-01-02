@@ -4,9 +4,11 @@ import { AppStore, store } from '../model/Store';
 import { MODULES } from '../model/StoreConfig';
 import { compLabel, moduleLabel, moduleShort, t } from '../common/I18n';
 import { APP_VERSION } from '../common/AppInfo';
-import { McPalette, isNight, withAlpha, MOTION_FAST, pageSwap, blobSecond, blobThird } from '../common/Theme';
+import { McPalette, withAlpha, MOTION_FAST, pageSwap, blobSecond, blobThird } from '../common/Theme';
+import { McBgResolution, resolveBackground } from '../common/Backgrounds';
 import { CONTENT_MAX, LAYOUT_COMPACT, isExpanded, isRail, layoutOf, railWidth } from '../common/Responsive';
 import { McMetrics, applyImmersive, watchWindow } from '../common/Window';
+
 import lazy { FixturesPage } from '../view/FixturesPage';
 import { HomePage } from '../view/HomePage';
 import lazy { StandingsPage } from '../view/StandingsPage';
@@ -65,6 +67,7 @@ struct Index {
     this.startInit();
     this.bindBreakpoints();
     this.bindAutoTheme();
+    this.s.syncAppearance();
     setTimeout(() => {
       this.s.applyFontScale();
     }, 200);
@@ -101,20 +104,12 @@ struct Index {
   private bindAutoTheme(): void {
     this.listenerDark = this.getUIContext().getMediaQuery().matchMediaSync('(prefers-color-scheme: dark)');
     this.lastDark = this.listenerDark.matches;
+    this.s.systemDark = this.lastDark;
     this.listenerDark.on('change', (result: mediaquery.MediaQueryResult) => {
-      const changed = result.matches !== this.lastDark;
       this.lastDark = result.matches;
-      if (!this.s.autoTheme || !changed) {
-        return;
-      }
-      if (this.s.theme !== 'paper' && this.s.theme !== 'night') {
-        return;
-      }
-      const next = result.matches ? 'night' : 'paper';
-      if (this.s.theme !== next) {
-        this.s.theme = next;
-        this.s.saveSettings();
-      }
+      this.s.systemDark = result.matches;
+      this.s.invalidatePalette();
+      this.s.syncAppearance();
     });
   }
 
@@ -195,7 +190,7 @@ struct Index {
       return;
     }
     const ctx = this.ctx;
-    applyImmersive(ctx, isNight(this.s.theme)).then((metrics: McMetrics) => {
+    applyImmersive(ctx, this.s.resolvedDark()).then((metrics: McMetrics) => {
       this.insetTop = metrics.insets.top;
       this.insetBottom = metrics.insets.bottom;
       this.insetLeft = metrics.insets.left;
@@ -208,11 +203,11 @@ struct Index {
       }
     });
     setTimeout(() => {
-      applyImmersive(ctx, isNight(this.s.theme));
+      applyImmersive(ctx, this.s.resolvedDark());
     }, 600);
   }
 
-  @Monitor('s.theme')
+  @Monitor('s.theme', 's.appearanceMode', 's.systemDark')
   onThemeChanged(): void {
     this.syncSystemBars();
   }
@@ -329,7 +324,7 @@ struct Index {
           .margin({ top: 6, bottom: 6 })
       }
 
-      ForEach(MODULES, (key: string) => {
+      ForEach(this.s.dockList(), (key: string) => {
         this.railItem(key, isExpanded(this.layout))
       }, (key: string) => key)
       Blank()
@@ -378,7 +373,7 @@ struct Index {
   @Builder
   bottomBar() {
     Row() {
-      ForEach(MODULES, (key: string) => {
+      ForEach(this.s.dockList(), (key: string) => {
         this.navItem(key)
       }, (key: string) => key)
     }
@@ -492,20 +487,39 @@ struct Index {
       .hitTestBehavior(HitTestMode.None)
   }
 
+  private bgResolved(): McBgResolution {
+    return resolveBackground(this.s.bgSource, this.s.bgPreset, this.s.bgUri, this.s.bgFileAvailable());
+  }
+
+  private presetColor(index: number): string {
+    const colors = this.bgResolved().preset.colors;
+    if (colors.length === 0) {
+      return this.p().bg;
+    }
+    const safe = Math.min(colors.length - 1, Math.max(0, index));
+    return colors[safe];
+  }
+
   @Builder
   backgroundLayer() {
-    if (this.s.bgUri.length > 0) {
-      Image(`file://${this.s.bgUri}`)
+    if (this.bgResolved().source === 'custom') {
+      Image(`file://${this.bgResolved().customUri}`)
         .width('100%')
         .height('100%')
         .objectFit(ImageFit.Cover)
-      if (this.s.frosted && this.s.glass > 0) {
-        Column()
-          .width('100%')
-          .height('100%')
-          .backgroundBlurStyle(this.s.bgBlur())
-          .backgroundColor(withAlpha(this.p().bg, this.s.bgVeil()))
-      }
+    } else if (this.bgResolved().source === 'preset') {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundColor(this.bgResolved().preset.preview)
+        .linearGradient({
+          angle: this.bgResolved().preset.angle,
+          colors: [
+            [withAlpha(this.presetColor(0), 0.92), 0.0],
+            [withAlpha(this.presetColor(1), 0.82), 0.52],
+            [withAlpha(this.presetColor(2), 0.72), 1.0],
+          ],
+        })
     } else {
       Column()
         .width('100%')
@@ -515,7 +529,14 @@ struct Index {
           colors: [[withAlpha(this.p().heroBg, 0.2), 0.0], [this.p().bg, 0.5], [this.p().bg, 1.0]],
         })
     }
-    if (this.frostedOn() && (this.s.bgUri.length === 0 || this.s.glow)) {
+    if (this.s.frosted && this.s.glass > 0 && this.bgResolved().source !== 'theme') {
+      Column()
+        .width('100%')
+        .height('100%')
+        .backgroundBlurStyle(this.s.bgBlur())
+        .backgroundColor(withAlpha(this.p().bg, this.s.bgVeil()))
+    }
+    if (this.frostedOn() && (this.bgResolved().source === 'theme' || this.s.glow)) {
       this.ambientBlob(this.p().accent, 520, '-18%', -150, this.blobAlpha(0.42, 0.14))
       this.ambientBlob(blobSecond(this.s.theme, this.s.wallAccent), 460, '52%', 380, this.blobAlpha(0.34, 0.1))
       this.ambientBlob(blobThird(this.s.theme), 420, '-12%', 760, this.blobAlpha(0.3, 0.08))

@@ -13,6 +13,7 @@ import {
 } from '../model/Types';
 import { McChip } from '../common/McChip';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { compLabel, moduleLabel, t, weekLabel } from '../common/I18n';
 import { moduleIcon } from '../common/Icons';
 import { scrollBarState } from '../common/Responsive';
@@ -78,6 +79,10 @@ export struct HomePage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private followPlayers(): McExplorePlayer[] {
@@ -276,13 +281,13 @@ export struct HomePage {
 
   private eventTint(kind: string): string {
     if (kind === 'goal' || kind === 'penalty' || kind === 'own_goal') {
-      return '#2E9E6B';
+      return this.p().success;
     }
     if (kind === 'yellow') {
-      return '#B8891F';
+      return this.p().warning;
     }
     if (kind === 'red' || kind === 'yellow_red') {
-      return '#C0392B';
+      return this.p().danger;
     }
     return this.p().accent;
   }
@@ -390,7 +395,7 @@ export struct HomePage {
       return '';
     }
     const r = this.resultOf(m);
-    return r > 0 ? '#2E9E6B' : (r < 0 ? '#C0392B' : '#8A8F98');
+    return r > 0 ? this.p().success : (r < 0 ? this.p().danger : this.p().muted);
   }
 
   private resultOf(m: McMatch): number {
@@ -417,7 +422,7 @@ export struct HomePage {
       if (trailing.length > 0) {
         Text(trailing)
           .fontSize(10)
-          .fontColor(tint.length > 0 ? Color.White : this.p().accent)
+          .fontColor(tint.length > 0 ? this.p().onAccent : this.p().accent)
           .padding({ left: 8, right: 8, top: 2, bottom: 2 })
           .backgroundColor(tint.length > 0 ? tint : this.p().accentSoft)
           .borderRadius(8)
@@ -471,7 +476,7 @@ export struct HomePage {
         Row({ space: 8 }) {
           Column({ space: 2 }) {
             Text(this.primaryMatch()?.date_cst ?? '')
-              .fontSize(15)
+              .fontSize(this.tk().sectionTitle)
               .fontWeight(FontWeight.Bold)
               .fontColor(this.p().ink)
             Text(`${weekLabel(this.primaryMatch()?.weekday_cst ?? 0)} · ${this.primaryMatch()?.time_cst ?? ''}`)
@@ -484,7 +489,7 @@ export struct HomePage {
           Text(this.nextCardPill())
             .fontSize(12)
             .fontWeight(FontWeight.Medium)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .padding({ left: 10, right: 10, top: 5, bottom: 5 })
             .backgroundColor(this.liveDetail() !== undefined && this.liveDetail()?.state === 'post'
               ? withAlpha(this.p().ink, 0.72) : this.p().accent)
@@ -554,7 +559,7 @@ export struct HomePage {
                         .width(38)
                       Text(this.eventKindLabel(ev.kind ?? ''))
                         .fontSize(9)
-                        .fontColor(Color.White)
+                        .fontColor(this.p().onAccent)
                         .padding({ left: 5, right: 5, top: 1, bottom: 1 })
                         .backgroundColor(this.eventTint(ev.kind ?? ''))
                         .borderRadius(5)
@@ -620,7 +625,7 @@ export struct HomePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -661,7 +666,7 @@ export struct HomePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -706,7 +711,7 @@ export struct HomePage {
         })
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -761,7 +766,7 @@ export struct HomePage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -806,18 +811,18 @@ export struct HomePage {
             .borderRadius(12)
             .linearGradient({
               angle: 180,
-              colors: [['#1F6B45', 0.0], ['#14432F', 1.0]],
+              colors: [[this.p().heroBg, 0.0], [this.p().heroBg, 1.0]],
             })
           Column()
             .width('86%')
             .height(150)
-            .border({ width: 1, color: withAlpha('#FFFFFF', 0.18) })
+            .border({ width: 1, color: withAlpha(this.p().onAccent, 0.18) })
             .borderRadius(6)
             .position({ x: '7%', y: 13 })
           Column()
             .width('86%')
             .height(1)
-            .backgroundColor(withAlpha('#FFFFFF', 0.16))
+            .backgroundColor(withAlpha(this.p().onAccent, 0.16))
             .position({ x: '7%', y: 88 })
           ForEach(this.starters(), (p: McPlayer) => {
             Column({ space: 2 }) {
@@ -829,22 +834,22 @@ export struct HomePage {
                     .height(26)
                     .borderRadius(13)
                     .objectFit(ImageFit.Cover)
-                    .border({ width: 1.5, color: withAlpha('#FFFFFF', 0.85) })
+                    .border({ width: 1.5, color: withAlpha(this.p().onAccent, 0.85) })
                 } else {
                   Text(this.s.playerShort(p.id ?? '', p.name ?? '').substring(0, 1))
                     .width(26)
                     .height(26)
                     .fontSize(10)
                     .textAlign(TextAlign.Center)
-                    .fontColor('#1E2B24')
-                    .backgroundColor(withAlpha('#FFFFFF', 0.92))
+                    .fontColor(this.p().ink)
+                    .backgroundColor(withAlpha(this.p().card, 0.92))
                     .borderRadius(13)
                 }
                 Text(`${p.jersey ?? ''}`)
                   .fontSize(6)
-                  .fontColor(Color.White)
+                  .fontColor(this.p().onAccent)
                   .padding({ left: 2, right: 2 })
-                  .backgroundColor(withAlpha('#000000', 0.6))
+                  .backgroundColor(this.p().scrim)
                   .borderRadius(5)
               }
               .width(26)
@@ -864,7 +869,7 @@ export struct HomePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -885,9 +890,28 @@ export struct HomePage {
         .maxLines(1)
 
       if (this.edit) {
-        Text(t('隐藏', 'Hide'))
-          .fontSize(8)
-          .fontColor(this.p().muted)
+        Row({ space: 6 }) {
+          Text('↑')
+            .fontSize(11)
+            .fontColor(this.p().inkSoft)
+            .onClick(() => {
+              const at = this.s.quickOrderList().indexOf(key);
+              this.s.quickMove(at, at - 1);
+            })
+          Text('↓')
+            .fontSize(11)
+            .fontColor(this.p().inkSoft)
+            .onClick(() => {
+              const at = this.s.quickOrderList().indexOf(key);
+              this.s.quickMove(at, at + 1);
+            })
+          Text(t('隐藏', 'Hide'))
+            .fontSize(8)
+            .fontColor(this.p().muted)
+            .onClick(() => {
+              this.s.quickToggle(key);
+            })
+        }
       }
     }
     .layoutWeight(1)
@@ -897,7 +921,6 @@ export struct HomePage {
     .border({ width: this.edit ? 1 : 0, color: this.p().line })
     .onClick(() => {
       if (this.edit) {
-        this.s.quickToggle(key);
         return;
       }
       this.s.module = key;
@@ -962,7 +985,7 @@ export struct HomePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -983,22 +1006,22 @@ export struct HomePage {
       Blank().layoutWeight(1)
       Text('↑')
         .fontSize(13)
-        .fontColor('#FFFFFF')
+        .fontColor(this.p().onAccent)
         .textAlign(TextAlign.Center)
         .width(30)
         .height(24)
-        .backgroundColor(withAlpha('#000000', 0.55))
+        .backgroundColor(this.p().scrim)
         .borderRadius(8)
         .onClick(() => {
           this.move(key, -1);
         })
       Text('↓')
         .fontSize(13)
-        .fontColor('#FFFFFF')
+        .fontColor(this.p().onAccent)
         .textAlign(TextAlign.Center)
         .width(30)
         .height(24)
-        .backgroundColor(withAlpha('#000000', 0.55))
+        .backgroundColor(this.p().scrim)
         .borderRadius(8)
         .onClick(() => {
           this.move(key, 1);
@@ -1068,7 +1091,7 @@ export struct HomePage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -1223,7 +1246,7 @@ export struct HomePage {
           }
           .width('100%')
           .padding(this.edit ? 8 : 0)
-          .borderRadius(18)
+          .borderRadius(this.tk().cardRadius)
           .border({ width: this.edit ? 1 : 0, color: withAlpha(this.p().accent, 0.45) })
           .gesture(LongPressGesture({ repeat: false, duration: 500 }).onAction(() => {
             if (!this.edit) {

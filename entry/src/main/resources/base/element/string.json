@@ -167,6 +167,134 @@
     {
       "name": "gesture_reason",
       "value": "用于根据握持手或操作手状态调整悬浮导航与快捷入口的位置"
+    },
+    {
+      "name": "settings_search_placeholder",
+      "value": "搜索设置项，如深色、密度、导航…"
+    },
+    {
+      "name": "settings_group_appearance",
+      "value": "外观"
+    },
+    {
+      "name": "settings_group_layout",
+      "value": "布局与导航"
+    },
+    {
+      "name": "settings_group_notify",
+      "value": "通知与数据"
+    },
+    {
+      "name": "settings_group_backup_about",
+      "value": "备份与关于"
+    },
+    {
+      "name": "appearance_mode_auto",
+      "value": "跟随系统"
+    },
+    {
+      "name": "appearance_mode_light",
+      "value": "浅色"
+    },
+    {
+      "name": "appearance_mode_dark",
+      "value": "深色"
+    },
+    {
+      "name": "accent_source_theme",
+      "value": "跟随主题"
+    },
+    {
+      "name": "accent_source_preset",
+      "value": "预设色板"
+    },
+    {
+      "name": "accent_source_club",
+      "value": "主队主色"
+    },
+    {
+      "name": "accent_source_wall",
+      "value": "壁纸取色"
+    },
+    {
+      "name": "bg_source_theme",
+      "value": "跟随主题"
+    },
+    {
+      "name": "bg_source_preset",
+      "value": "背景预设"
+    },
+    {
+      "name": "bg_source_custom",
+      "value": "自定义照片"
+    },
+    {
+      "name": "density_compact",
+      "value": "紧凑"
+    },
+    {
+      "name": "density_standard",
+      "value": "标准"
+    },
+    {
+      "name": "density_comfortable",
+      "value": "舒适"
+    },
+    {
+      "name": "line_height_compact",
+      "value": "紧凑行高"
+    },
+    {
+      "name": "line_height_standard",
+      "value": "标准行高"
+    },
+    {
+      "name": "line_height_relaxed",
+      "value": "宽松行高"
+    },
+    {
+      "name": "motion_reduce",
+      "value": "减弱动效"
+    },
+    {
+      "name": "haptic_feedback",
+      "value": "触感反馈"
+    },
+    {
+      "name": "layout_preset_default",
+      "value": "默认"
+    },
+    {
+      "name": "layout_preset_matchday",
+      "value": "观赛"
+    },
+    {
+      "name": "layout_preset_minimal",
+      "value": "极简"
+    },
+    {
+      "name": "layout_preset_custom",
+      "value": "自定义"
+    },
+    {
+      "name": "backup_title",
+      "value": "配置备份与恢复"
+    },
+    {
+      "name": "backup_export",
+      "value": "生成导出文本"
+    },
+    {
+      "name": "backup_copy",
+      "value": "复制导出文本"
+    },
+    {
+      "name": "backup_import",
+      "value": "导入文本区"
+    },
+    {
+      "name": "backup_paste",
+      "value": "从剪贴板导入"
     }
   ]
 }

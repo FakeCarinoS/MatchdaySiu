@@ -10,7 +10,7 @@
 [![Version](https://img.shields.io/badge/Version-0.1.6-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
-一款原生 HarmonyOS（ArkTS + ArkUI）足球赛程与主队数据中心，移植自同作者的 Rust + egui 桌面版 `rust-app`。内置五大联赛 + 欧冠本赛季完整赛程快照，离线即可查看赛程、积分榜、阵容、球队数据、俱乐部资料与新闻，也可联网刷新 ESPN 实时数据，并将关注球队的赛程导出为 `.ics` 日历。
+一款原生 HarmonyOS（ArkTS + ArkUI）足球赛程与主队数据中心，移植自同作者的 Rust + egui 桌面版 `rust-app`。内置五大联赛 + 英冠 + 欧冠本赛季完整赛程快照，离线即可查看赛程、积分榜、阵容、球队数据、俱乐部资料、新闻与探索检索；支持 ESPN 实时刷新、主队比赛实时事件、每日快照更新、比赛天气、欧元/人民币参考汇率与球员雷达/生涯数据，并可将赛程导出为 `.ics` 日历。
 
 ## 同系列版本
 
@@ -64,7 +64,7 @@
 | 主队信息 | 俱乐部资料（全称、城市、主场容量、教练、阵容规模、总身价、官网、主色）与荣誉室 |
 | 主队动态 | 内嵌新闻流；未读标记与已读持久化；应用内 Web 阅读器（隐藏干扰元素、字号跟随设置），系统浏览器作为次要入口 |
 | 直播链接 | 从浏览器分享直播页到应用或粘贴链接并关联到比赛；比赛详情一键观看（应用内全屏 Web 播放，可外跳浏览器）；「我的」页集中管理已保存链接 |
-| 设置中心 | 中英双语、三套主题、三档密度、磨玻璃开关、主队切换、自定义背景图片、联网状态、ESPN 镜像地址、刷新间隔、`.ics` 导出、恢复默认 |
+| 设置中心 | 中英双语、设置搜索与分组摘要、五套主题浅/深配对与跟随系统、强调色（主题/预设/主队/壁纸）、背景预设/自定义照片/遮罩/氛围光、三档密度、行高与字号、减弱动效与触感开关、布局预设与首页卡片/导航/快捷入口排序显隐、配置备份导出导入、联网状态与代理/镜像、`.ics` 导出、分范围恢复默认 |
 
 - **离线优先**：所有静态数据（赛程、积分榜、阵容、球员、新闻快照、队徽与联赛标志）内嵌于 `rawfile`，首次启动即可完整使用。
 - **联网更新**：通过可插拔 `MatchProvider`（当前实现 `EspnProvider`，支持 ESPN 与镜像自动降级）刷新比分、积分榜与新闻，缓存到应用沙箱并按数据源隔离恢复；界面展示数据截至时间。
@@ -76,39 +76,47 @@
 - **响应式布局**：宽屏（≥ 820vp，平板 / 2in1）使用左侧导航 + 内容区；手机使用底部七项导航。
 - **窗口形态**：支持全屏、分屏与悬浮窗，窗口最小尺寸 360 × 480vp。
 - **国际化**：内置中 / 英双语，可在设置中心即时切换。
-- **主题与密度**：三套主题、三档显示密度、磨玻璃效果与自定义背景图。
+- **主题与个性化**：五套内置主题均含浅色/深色配对并支持跟随系统；强调色、背景预设、自定义壁纸、三档密度、字号/行高、减弱动效、触感与布局预设均可实时预览并持久化。
 
 ## 技术架构
 
 - **语言与框架**：ArkTS + ArkUI 声明式开发，Stage 模型，API 26（HarmonyOS 26.0.0）。
 - **状态管理**：统一 `@ComponentV2` + `@ObservedV2` / `@Trace`，全局状态集中在 `model/Store.ets`。
-- **本地持久化**：`@kit.ArkData` preferences（`matchday`）保存设置与已读状态，`filesDir/live.json` 缓存联网数据。
-- **网络请求**：`@kit.NetworkKit` HTTP 访问 ESPN 比分 / 积分榜 / 新闻接口，支持镜像地址。
+- **本地持久化**：`@kit.ArkData` preferences（`matchday`）保存设置、已读状态、搜索历史与汇率；`filesDir/live.json` 缓存联网数据，`filesDir/feed.json` 缓存每日快照。
+- **网络请求**：`@kit.NetworkKit` HTTP 访问 ESPN 比分 / 积分榜 / 新闻 / 比赛摘要接口（支持镜像）、Open-Meteo 天气与 Frankfurter 汇率。
 - **文件与导出**：`@kit.CoreFileKit` 读写沙箱文件，系统文件保存对话框导出 `.ics`，系统图片选择器保存背景图。
-- **无第三方运行时依赖**：仅使用系统 Kit；`hypium` / `hamock` 为测试依赖。
+- **第三方依赖**：`@ohos/lottie`（MIT）与 `@pura/spinkit`（Apache-2.0）用于空态/加载动效；`hypium` / `hamock` 为测试依赖。
+- **数据管线**：`scripts/` 提供英冠抓取、中文名合并、生涯/行情数据生成、每日 feed 构建、图标生成与发版脚本；`.github/workflows/` 负责仓库校验与每日 feed。
 
 ## 项目结构
 
 ```text
 harmony-app/
-├── AppScope/                              # 应用级配置与资源（包名、图标、名称）
+├── AppScope/                              # 应用级配置与资源（包名、分层图标、名称）
 ├── entry/                                 # 主入口模块
 │   └── src/main/
 │       ├── ets/
-│       │   ├── common/                    # 主题、国际化、响应式、图标、动效等基础能力
-│       │   ├── entryability/              # EntryAbility 入口
+│       │   ├── common/                    # 主题、国际化、动效、按钮/标签、雷达图/折线图、状态条、天气、提示
+│       │   ├── entryability/              # EntryAbility 入口与深链/分享解析
 │       │   ├── entrybackupability/        # 备份扩展
-│       │   ├── model/                     # 数据模型（Types.ets）与全局状态（Store.ets）
+│       │   ├── entryformability/          # 服务卡片扩展
+│       │   ├── widget/                    # 服务卡片页面
+│       │   ├── model/                     # Types、Store、SettingsCodec、NameCatalog、ExploreSearch、Radar
 │       │   ├── pages/                     # 页面入口（Index.ets）
-│       │   ├── service/                   # 日历、提醒、通知、ICS 导出、联网刷新
-│       │   └── view/                      # 主页、赛程、排名、阵容、数据、俱乐部、新闻、设置
+│       │   ├── service/                   # Live/LiveCenter/DataFeed/Fx/Weather/RefreshAll、provider、日历/提醒/通知/实况窗/直播/ICS
+│       │   └── view/                      # 主页、赛程、排名、阵容、数据、俱乐部、新闻、探索、我的、设置与洞察面板
+│       ├── test/                          # Hypium 本地单测
 │       ├── resources/
-│       │   ├── base/ dark/                # 字符串、颜色、图标等资源
+│       │   ├── base/ dark/                # 字符串、颜色、图标、服务卡片等资源
 │       │   └── rawfile/
-│       │       ├── data/                  # 内嵌 JSON 数据快照
-│       │       ├── logos/ logos_small/    # 球队队徽（111 支）
-│       │       └── leagues/               # 联赛标志（12 张，含深色版）
+│       │       ├── data/                  # 内嵌 JSON 数据快照（含球员生涯、时间线等）
+│       │       ├── logos/ logos_small/    # 球队队徽（120 支）
+│       │       └── leagues/               # 联赛标志（14 张，含深色版）
 │       └── module.json5                   # 模块配置与权限声明
+├── feed/                                  # 每日更新快照 manifest/snapshot
+├── scripts/                               # 抓取、中文化、生涯/feed 生成、图标生成、发版脚本
+├── docs/                                  # 架构/数据/性能/发版/设计源（design/appicon.png）
+├── .github/workflows/                     # CI 校验与每日 feed
 ├── build-profile.json5                    # 构建配置（提交前请移除签名信息）
 ├── oh-package.json5                       # 工程依赖
 └── hvigor/ hvigorfile.ts                  # Hvigor 构建脚本
@@ -176,8 +184,11 @@ harmony-app/
 
 ## 相关文档
 
+- [文档索引](docs/README.md)
 - [架构说明](docs/ARCHITECTURE.md)
 - [数据说明](docs/DATA.md)
+- [脚本说明](scripts/README.md)
+- [每日快照说明](feed/README.md)
 - [更新日志](CHANGELOG.md)
 - [第三方声明 NOTICE](NOTICE)
 - [贡献指南](CONTRIBUTING.md)

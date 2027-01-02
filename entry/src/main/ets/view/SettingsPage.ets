@@ -3,19 +3,44 @@ import { fileIo } from '@kit.CoreFileKit';
 import { uiMaterial } from '@kit.ArkUI';
 import { AppStore, store } from '../model/Store';
 import { compLabel, t } from '../common/I18n';
-import { McPalette, withAlpha } from '../common/Theme';
+import {
+  ACCENT_MODES,
+  APPEARANCE_MODES,
+  McAccentPreset,
+  McPalette,
+  ThemeSpec,
+  accentPresets,
+  sanitizeAccentHex,
+  themeSpecs,
+  withAlpha,
+} from '../common/Theme';
 import { IMMERSIVE_STYLE_NAMES, immersiveComputeLevel, immersiveMaterial, immersiveStyleLabel, immersiveSupported } from '../common/Immersive';
 import { scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
+import { McButton } from '../common/McButton';
+import { McCard } from '../common/McCard';
+import {
+  McChoiceItem,
+  McChoiceRow,
+  McEmptyState,
+  McEntryRow,
+  McPageHeader,
+  McSectionHeader,
+  McSliderRow,
+  McSwitchRow,
+} from '../common/McSettingRows';
 import { syncMatchReminders } from '../service/Reminder';
-import { moduleIcon } from '../common/Icons';
 import { APP_VERSION } from '../common/AppInfo';
+import { McBgPreset, bgPresetById, bgPresets } from '../common/Backgrounds';
+import { McSearchResult } from '../model/SettingSchema';
+import { DENSITY_OPTIONS, LINE_HEIGHT_OPTIONS, McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { SettingsNotifyPage } from './settings/SettingsNotifyPage';
 import { SettingsDockPage } from './settings/SettingsDockPage';
 import { SettingsLivePage } from './settings/SettingsLivePage';
 import { SettingsNamesPage } from './settings/SettingsNamesPage';
 import { SettingsDataPage } from './settings/SettingsDataPage';
 import { SettingsAboutPage } from './settings/SettingsAboutPage';
+import { SettingsBackupPage } from './settings/SettingsBackupPage';
 
 @ComponentV2
 export struct SettingsPage {
@@ -28,10 +53,15 @@ export struct SettingsPage {
   };
   @Local s: AppStore = store();
   @Local totalText: string = '';
-  @Local testState: string = '';
+  @Local query: string = '';
+  @Local lookAt: number = 0;
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private mat(): uiMaterial.ImmersiveMaterial {
@@ -93,23 +123,20 @@ export struct SettingsPage {
   }
 
   private pageTitle(): string {
-    if (this.page === 'look') {
-      return t('主题与语言', 'Theme & language');
-    }
-    if (this.page === 'theme') {
-      return t('主题与语言', 'Theme & language');
+    if (this.page === 'look' || this.page === 'theme') {
+      return t('主题与外观', 'Theme & appearance');
     }
     if (this.page === 'wallpaper') {
-      return t('壁纸与主队', 'Wallpaper');
+      return t('背景与主队', 'Background & club');
     }
     if (this.page === 'material') {
-      return t('磨砂与材质', 'Frosted glass');
+      return t('材质与动效', 'Material & motion');
     }
     if (this.page === 'notify') {
       return t('通知与提醒', 'Notifications');
     }
     if (this.page === 'dock') {
-      return t('底部导航栏', 'Bottom navigation');
+      return t('布局与导航', 'Layout & navigation');
     }
     if (this.page === 'data') {
       return t('数据与存储', 'Data & storage');
@@ -119,6 +146,9 @@ export struct SettingsPage {
     }
     if (this.page === 'names') {
       return t('球员叫法', 'Player names');
+    }
+    if (this.page === 'backup') {
+      return t('配置备份与恢复', 'Backup & restore');
     }
     if (this.page === 'about') {
       return t('关于', 'About');
@@ -147,24 +177,10 @@ export struct SettingsPage {
       fileIo.closeSync(srcFile);
       fileIo.closeSync(dstFile);
       this.s.setBackground(dest);
+      this.s.setBgSource('custom');
       this.toast(t('壁纸已更新', 'Wallpaper updated'));
     } catch (error) {
       this.toast(t('选择图片失败', 'Failed to pick image'));
-    }
-  }
-
-  clearBackground(): void {
-    const ctx = this.s.context();
-    if (ctx !== undefined) {
-      try {
-        fileIo.unlinkSync(ctx.filesDir + '/background.img');
-      } catch (error) {
-        this.s.liveNote = '';
-      }
-    }
-    this.s.bgUri = '';
-    if (this.s.theme === 'wall') {
-      this.s.refreshWallAccent('');
     }
   }
 
@@ -192,6 +208,92 @@ export struct SettingsPage {
     return `${on}/3 ${t('开启', 'on')}`;
   }
 
+  private appearanceItems(): McChoiceItem[] {
+    const out: McChoiceItem[] = [];
+    for (let i = 0; i < APPEARANCE_MODES.length; i++) {
+      const mode = APPEARANCE_MODES[i];
+      out.push({
+        value: mode,
+        label: mode === 'auto' ? t('跟随系统', 'Follow system')
+          : (mode === 'dark' ? t('深色', 'Dark') : t('浅色', 'Light')),
+      });
+    }
+    return out;
+  }
+
+  private accentItems(): McChoiceItem[] {
+    const out: McChoiceItem[] = [];
+    for (let i = 0; i < ACCENT_MODES.length; i++) {
+      const mode = ACCENT_MODES[i];
+      out.push({
+        value: mode,
+        label: mode === 'preset' ? t('预设色板', 'Preset')
+          : (mode === 'club' ? t('主队主色', 'Club')
+            : (mode === 'wall' ? t('壁纸取色', 'Wallpaper') : t('跟随主题', 'Theme'))),
+      });
+    }
+    return out;
+  }
+
+  private bgSourceItems(): McChoiceItem[] {
+    return [
+      { value: 'theme', label: t('跟随主题', 'Theme') },
+      { value: 'preset', label: t('背景预设', 'Preset') },
+      { value: 'custom', label: t('自定义照片', 'Photo') },
+    ];
+  }
+
+  private densityItems(): McChoiceItem[] {
+    const out: McChoiceItem[] = [];
+    for (let i = 0; i < DENSITY_OPTIONS.length; i++) {
+      const id = DENSITY_OPTIONS[i];
+      out.push({
+        value: id,
+        label: id === 'compact' ? t('紧凑', 'Compact')
+          : (id === 'comfortable' ? t('舒适', 'Comfortable') : t('标准', 'Standard')),
+      });
+    }
+    return out;
+  }
+
+  private lineHeightItems(): McChoiceItem[] {
+    const out: McChoiceItem[] = [];
+    for (let i = 0; i < LINE_HEIGHT_OPTIONS.length; i++) {
+      const value = LINE_HEIGHT_OPTIONS[i];
+      out.push({ value: `${value}`, label: `${value.toFixed(2)}x` });
+    }
+    return out;
+  }
+
+  private lineHeightValue(): string {
+    if (this.s.lineHeightScale <= 1.08) {
+      return '1';
+    }
+    if (this.s.lineHeightScale <= 1.22) {
+      return '1.15';
+    }
+    return '1.3';
+  }
+
+  private specBg(spec: ThemeSpec): string {
+    return this.s.resolvedDark() ? spec.dark.bg : spec.light.bg;
+  }
+
+  private specCard(spec: ThemeSpec): string {
+    return this.s.resolvedDark() ? spec.dark.card : spec.light.card;
+  }
+
+  private specAccent(spec: ThemeSpec): string {
+    return this.s.resolvedDark() ? spec.dark.accent : spec.light.accent;
+  }
+
+  private previewBgColor(): string {
+    if (this.s.bgSource === 'preset') {
+      return bgPresetById(this.s.bgPreset).preview;
+    }
+    return this.p().bg;
+  }
+
   @Builder
   sizeChip(scale: number, label: string) {
     McChip({
@@ -205,241 +307,480 @@ export struct SettingsPage {
   }
 
   @Builder
-  sectionTitle(title: string, desc: string) {
-    Column({ space: 3 }) {
-      Text(title)
-        .fontSize(15)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.p().ink)
-      if (desc.length > 0) {
-        Text(desc)
-          .fontSize(10)
-          .fontColor(this.p().muted)
-      }
-    }
-    .alignItems(HorizontalAlign.Start)
-    .width('100%')
-  }
-
-  @Builder
-  inputRow(label: string, value: string, hint: string, onChanged: (text: string) => void) {
-    Row({ space: 8 }) {
-      Text(label)
-        .fontSize(11)
-        .fontColor(this.p().inkSoft)
-        .width(78)
-      TextInput({ text: value, placeholder: hint })
-        .height(36)
-        .fontSize(12)
-        .layoutWeight(1)
-        .backgroundColor(this.p().cardSoft)
-        .onChange(onChanged)
-    }
-    .width('100%')
-  }
-
-  @Builder
-  switchRow(label: string, desc: string, value: boolean, onChanged: (v: boolean) => void) {
-    Row({ space: 8 }) {
-      Column({ space: 2 }) {
-        Text(label)
-          .fontSize(12)
-          .fontColor(this.p().ink)
-        if (desc.length > 0) {
-          Text(desc)
-            .fontSize(9)
-            .fontColor(this.p().muted)
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: value })
-        .systemMaterial(this.mat())
-        .selectedColor(this.p().accent)
-        .onChange(onChanged)
-    }
-    .width('100%')
-    .padding({ top: 3, bottom: 3 })
-  }
-
-  @Builder
-  entryRow(icon: string, title: string, desc: string, target: string) {
-    Row({ space: 10 }) {
-      Column() {
-        SymbolGlyph(moduleIcon(icon, true))
-          .fontSize(16)
-          .fontColor([this.p().accent])
-      }
-      .width(30)
-      .height(30)
-      .justifyContent(FlexAlign.Center)
-      .borderRadius(10)
-      .backgroundColor(this.p().accentSoft)
-      Text(title)
-        .fontSize(13)
-        .fontColor(this.p().ink)
-        .layoutWeight(1)
-      if (desc.length > 0) {
-        Text(desc)
-          .fontSize(10)
-          .fontColor(this.p().muted)
-          .maxLines(1)
-      }
-      Text('›')
-        .fontSize(15)
-        .fontColor(this.p().muted)
-    }
-    .width('100%')
-    .padding({ top: 9, bottom: 9 })
-    .onClick(() => {
-      this.onNavigate(target);
+  searchRow(result: McSearchResult) {
+    McEntryRow({
+      icon: result.page,
+      title: result.title,
+      desc: `${result.groupLabel} · ${result.desc}`,
+      summary: result.summary,
+      onTap: () => {
+        this.onNavigate(result.page);
+      },
     })
   }
 
   @Builder
+  searchResults() {
+    McCard() {
+      Column({ space: 2 }) {
+        if (this.s.searchSettings(this.query).length === 0) {
+          McEmptyState({
+            title: t('没有找到匹配的设置项', 'No matching settings'),
+            desc: t('试试搜索“深色”“密度”“导航”“备份”等关键词', 'Try keywords like dark, density, navigation or backup'),
+          })
+        } else {
+          Text(`${t('找到', 'Found')} ${this.s.searchSettings(this.query).length} ${t('项', 'items')}`)
+            .fontSize(this.tk().caption)
+            .fontColor(this.p().muted)
+            .width('100%')
+          ForEach(this.s.searchSettings(this.query), (result: McSearchResult) => {
+            this.searchRow(result)
+          }, (result: McSearchResult) => `${result.key}-${result.title}`)
+        }
+      }
+      .width('100%')
+    }
+  }
+
+  @Builder
   rootPage() {
-    Column({ space: 10 }) {
-      this.sectionTitle(t('外观', 'Appearance'), '')
-      Column({ space: 2 }) {
-        this.entryRow('look', t('主题与语言', 'Theme & language'), t('配色、语言、字体', 'Palette, language, text'), 'theme')
-        this.entryRow('wallpaper', t('壁纸与主队', 'Wallpaper & club'), this.s.bgUri.length > 0 ? t('已设壁纸', 'Custom photo') : t('默认渐变', 'Default'), 'wallpaper')
-        this.entryRow('material', t('磨砂与材质', 'Frosted glass'), `${this.s.glassStrength}%`, 'material')
+    Column({ space: this.tk().sectionGap }) {
+      Row({ space: 8 }) {
+        TextInput({ text: this.query, placeholder: t('搜索设置项，如深色、密度、导航…', 'Search settings, e.g. dark, density, nav…') })
+          .height(this.tk().inputHeight)
+          .fontSize(this.tk().body)
+          .layoutWeight(1)
+          .backgroundColor(this.s.surfaceSoft())
+          .borderRadius(this.tk().chipRadius)
+          .onChange((value: string) => {
+            this.query = value;
+          })
+        if (this.query.length > 0) {
+          Text(t('清除', 'Clear'))
+            .fontSize(this.tk().caption)
+            .fontColor(this.p().accent)
+            .padding({ left: 8, right: 8, top: 6, bottom: 6 })
+            .onClick(() => {
+              this.query = '';
+            })
+        }
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.s.surface())
-      .backgroundEffect(this.s.cardEffect())
-      .backgroundBlurStyle(this.s.cardBlur())
-      .borderRadius(18)
-      .border({ width: 1, color: this.s.edgeColor() })
 
-      this.sectionTitle(t('导航与通知', 'Navigation & alerts'), '')
-      Column({ space: 2 }) {
-        this.entryRow('dock', t('底部导航栏', 'Bottom navigation'), t(`${this.s.dockList().length} 项`, `${this.s.dockList().length} items`), 'dock')
-        this.entryRow('notify', t('通知与提醒', 'Notifications & alerts'), this.notifySummary(), 'notify')
+      if (this.query.trim().length > 0) {
+        this.searchResults()
+      } else {
+        McSectionHeader({ title: t('外观', 'Appearance'), desc: t('主题、背景、材质、密度与动效', 'Theme, background, material, density and motion') })
+        McCard() {
+          Column({ space: 2 }) {
+            McEntryRow({
+              icon: 'look',
+              title: t('主题与外观', 'Theme & appearance'),
+              desc: t('外观模式、强调色、字号', 'Appearance mode, accent, text size'),
+              summary: this.s.settingSummaries()['theme'] ?? '',
+              onTap: () => {
+                this.onNavigate('theme');
+              },
+            })
+            McEntryRow({
+              icon: 'wallpaper',
+              title: t('背景与主队', 'Background & club'),
+              desc: t('背景预设、自定义照片、遮罩与氛围光', 'Presets, custom photo, veil and glow'),
+              summary: this.s.settingSummaries()['bgSource'] ?? '',
+              onTap: () => {
+                this.onNavigate('wallpaper');
+              },
+            })
+            McEntryRow({
+              icon: 'material',
+              title: t('材质与动效', 'Material & motion'),
+              desc: t('毛玻璃、密度、行高、减弱动效与触感', 'Glass, density, line height, motion and haptics'),
+              summary: this.s.settingSummaries()['density'] ?? '',
+              onTap: () => {
+                this.onNavigate('material');
+              },
+            })
+          }
+          .width('100%')
+        }
+
+        McSectionHeader({ title: t('布局与导航', 'Layout & navigation'), desc: t('首页卡片、快捷入口与导航栏', 'Home cards, shortcuts and navigation') })
+        McCard() {
+          Column({ space: 2 }) {
+            McEntryRow({
+              icon: 'dock',
+              title: t('布局与导航', 'Layout & navigation'),
+              desc: t('布局预设、首页卡片、快捷入口、导航模块', 'Presets, home cards, shortcuts, dock modules'),
+              summary: this.s.layoutPresetLabel(this.s.layoutPreset),
+              onTap: () => {
+                this.onNavigate('dock');
+              },
+            })
+          }
+          .width('100%')
+        }
+
+        McSectionHeader({ title: t('通知与数据', 'Notifications & data'), desc: t('提醒、联网刷新、缓存与球员叫法', 'Alerts, refresh, cache and player names') })
+        McCard() {
+          Column({ space: 2 }) {
+            McEntryRow({
+              icon: 'notify',
+              title: t('通知与提醒', 'Notifications & alerts'),
+              desc: t('开赛、比分、新闻、实况窗与免打扰', 'Kickoff, score, news, Live View and quiet hours'),
+              summary: this.notifySummary(),
+              onTap: () => {
+                this.onNavigate('notify');
+              },
+            })
+            McEntryRow({
+              icon: 'live',
+              title: t('数据更新', 'Data updates'),
+              desc: t('数据源、镜像、代理与刷新间隔', 'Source, mirror, proxy and refresh interval'),
+              summary: this.providerSummary(),
+              onTap: () => {
+                this.onNavigate('live');
+              },
+            })
+            McEntryRow({
+              icon: 'squad',
+              title: t('球员叫法', 'Player names'),
+              desc: t('自定义球员显示名称', 'Custom player display names'),
+              summary: `${this.s.customNameList().length} ${t('项自定义', 'custom')}`,
+              onTap: () => {
+                this.onNavigate('names');
+              },
+            })
+            McEntryRow({
+              icon: 'data',
+              title: t('数据与存储', 'Data & storage'),
+              desc: t('缓存、导出与分范围重置', 'Cache, export and scoped reset'),
+              summary: this.totalText,
+              onTap: () => {
+                this.onNavigate('data');
+              },
+            })
+          }
+          .width('100%')
+        }
+
+        McSectionHeader({ title: t('备份与关于', 'Backup & about'), desc: '' })
+        McCard() {
+          Column({ space: 2 }) {
+            McEntryRow({
+              icon: 'backup',
+              title: t('配置备份与恢复', 'Backup & restore'),
+              desc: t('导出或导入可移植设置文本', 'Export or import portable settings text'),
+              summary: '',
+              onTap: () => {
+                this.onNavigate('backup');
+              },
+            })
+            McEntryRow({
+              icon: 'about',
+              title: t('关于 MatchdaySiu', 'About MatchdaySiu'),
+              desc: t('版本、数据快照与开源信息', 'Version, snapshot and open source'),
+              summary: `v${APP_VERSION}`,
+              onTap: () => {
+                this.onNavigate('about');
+              },
+            })
+          }
+          .width('100%')
+        }
+
+        Text(t('所有修改即时生效并自动保存', 'Changes apply instantly and are saved'))
+          .fontSize(this.tk().tiny)
+          .fontColor(this.p().muted)
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .padding({ top: 4 })
       }
-      .width('100%')
-      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.s.surface())
-      .backgroundEffect(this.s.cardEffect())
-      .backgroundBlurStyle(this.s.cardBlur())
-      .borderRadius(18)
-      .border({ width: 1, color: this.s.edgeColor() })
-
-      this.sectionTitle(t('数据', 'Data'), '')
-      Column({ space: 2 }) {
-        this.entryRow('squad', t('球员叫法', 'Player names'),
-          `${this.s.customNameList().length} ${t('项自定义', 'custom')}`, 'names')
-        this.entryRow('live', t('数据更新', 'Data updates'), this.providerSummary(), 'live')
-        this.entryRow('data', t('数据与存储', 'Data & storage'), this.totalText, 'data')
-      }
-      .width('100%')
-      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.s.surface())
-      .backgroundEffect(this.s.cardEffect())
-      .backgroundBlurStyle(this.s.cardBlur())
-      .borderRadius(18)
-      .border({ width: 1, color: this.s.edgeColor() })
-
-      this.sectionTitle(t('关于', 'About'), '')
-      Column({ space: 2 }) {
-        this.entryRow('about', t('关于 MatchdaySiu', 'About MatchdaySiu'), `v${APP_VERSION}`, 'about')
-      }
-      .width('100%')
-      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
-      .backgroundColor(this.s.surface())
-      .backgroundEffect(this.s.cardEffect())
-      .backgroundBlurStyle(this.s.cardBlur())
-      .borderRadius(18)
-      .border({ width: 1, color: this.s.edgeColor() })
-
-      Text(t('所有修改即时生效并自动保存', 'Changes apply instantly and are saved'))
-        .fontSize(9)
-        .fontColor(this.p().muted)
-        .width('100%')
-        .textAlign(TextAlign.Center)
-        .padding({ top: 4 })
     }
     .width('100%')
   }
 
   @Builder
-  themePage() {
-    Column({ space: 10 }) {
-      this.sectionTitle(t('语言', 'Language'),
-        `${t('当前生效：', 'Active: ')}${this.s.resolvedLang() === 'zh' ? '简体中文' : 'English'}`)
-      Row({ space: 6 }) {
-        McChip({
-          label: this.s.text('lang_follow_system', '跟随系统', 'Follow system'),
-          active: this.s.lang === 'system',
-          compactMode: true,
-          onTap: () => {
-            this.s.lang = 'system';
-            this.s.saveSettings();
-            syncMatchReminders();
-          },
-        })
-        McChip({
-          label: this.s.text('lang_zh', '简体中文', '简体中文'),
-          active: this.s.lang === 'zh',
-          compactMode: true,
-          onTap: () => {
-            this.s.lang = 'zh';
-            this.s.saveSettings();
-            syncMatchReminders();
-          },
-        })
-        McChip({
-          label: this.s.text('lang_en', 'English', 'English'),
-          active: this.s.lang === 'en',
-          compactMode: true,
-          onTap: () => {
-            this.s.lang = 'en';
-            this.s.saveSettings();
-            syncMatchReminders();
-          },
-        })
+  previewCard() {
+    McCard({ tone: 'soft' }) {
+      Column({ space: 8 }) {
+        Row({ space: 6 }) {
+          Column()
+            .width(10)
+            .height(10)
+            .borderRadius(5)
+            .backgroundColor(this.p().accent)
+          Text(t('实时预览', 'Live preview'))
+            .fontSize(this.tk().small)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.p().ink)
+          Blank()
+          Text(t('表面 / 强调色 / 密度 / 字号', 'Surface / accent / density / text'))
+            .fontSize(this.tk().tiny)
+            .fontColor(this.p().muted)
+        }
+        .width('100%')
+        Column({ space: 6 }) {
+          Text(t('示例卡片标题', 'Sample card title'))
+            .fontSize(this.tk().sectionTitle)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(this.p().ink)
+          Text(t('正文与辅助文字会随主题、强调色、密度和字号实时变化。',
+            'Body and helper text follow theme, accent, density and text size.'))
+            .fontSize(this.tk().body)
+            .fontColor(this.p().inkSoft)
+            .lineHeight(this.tk().body * 1.35 * this.tk().lineHeightScale)
+          Row({ space: 8 }) {
+            Text(t('主按钮', 'Primary'))
+              .fontSize(this.tk().small)
+              .fontColor(this.p().onAccent)
+              .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+              .backgroundColor(this.p().accent)
+              .borderRadius(this.tk().chipRadius + 4)
+            Text(t('柔和标签', 'Soft chip'))
+              .fontSize(this.tk().small)
+              .fontColor(this.p().accent)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .backgroundColor(this.p().accentSoft)
+              .borderRadius(this.tk().chipRadius)
+            Text(t('成功', 'OK'))
+              .fontSize(this.tk().caption)
+              .fontColor(this.p().success)
+          }
+        }
+        .width('100%')
+        .padding(this.tk().cardPadding)
+        .backgroundColor(this.p().card)
+        .borderRadius(this.tk().cardRadius)
+        .border({ width: 1, color: this.s.edgeColor() })
       }
       .width('100%')
+    }
+  }
 
-      this.sectionTitle(t('配色', 'Palette'), t('深色主题下自动切换状态栏图标颜色', 'Status bar icons follow the theme'))
-      Row({ space: 8 }) {
-        this.themeCard('paper', t('云白 · 蓝', 'Cloud'), '#F1F3F5', '#FFFFFF', '#0A59F7')
-        this.themeCard('mist', t('青碧 · 绿', 'Teal'), '#EDF3F2', '#FFFFFF', '#0F766E')
-        this.themeCard('night', t('夜幕 · 深', 'Night'), '#000000', '#1C1C1E', '#4C8DFF')
+  @Builder
+  themeTile(spec: ThemeSpec) {
+    Column({ space: 6 }) {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Column()
+          .width('100%')
+          .height(44)
+          .backgroundColor(this.specBg(spec))
+        Column()
+          .width('100%')
+          .height(20)
+          .backgroundColor(this.specCard(spec))
+          .borderRadius(6)
+          .margin({ top: 8, left: 8, right: 8 })
+        Row({ space: 4 }) {
+          Column()
+            .width(10)
+            .height(10)
+            .borderRadius(5)
+            .backgroundColor(this.specAccent(spec))
+          Column()
+            .width(24)
+            .height(4)
+            .borderRadius(2)
+            .backgroundColor(withAlpha(this.s.theme === spec.id ? this.specAccent(spec) : this.p().muted, 0.5))
+        }
+        .margin({ top: 15, left: 13 })
       }
       .width('100%')
-      Row({ space: 8 }) {
-        this.themeCard('sand', t('米黄 · 暖', 'Sand'), '#F6F1E4', '#FFFCF4', '#A8761E')
-        this.themeCard('fog', t('雾灰 · 冷', 'Fog'), '#EEF0F2', '#FFFFFF', '#4A6B8A')
-      }
-      .width('100%')
-
-      this.swatchCard()
-
-      this.wallCard()
-
-      this.sectionTitle(t('字号', 'Text size'), t('整页文字等比缩放，立即生效', 'Scales all text in the app instantly'))
-      Row({ space: 8 }) {
-        this.sizeChip(0.9, t('小', 'Small'))
-        this.sizeChip(1, t('标准', 'Default'))
-        this.sizeChip(1.1, t('大', 'Large'))
-        this.sizeChip(1.2, t('特大', 'Largest'))
-      }
-      .width('100%')
-
-      this.switchRow(t('主题跟随系统', 'Follow system theme'), '', this.s.autoTheme, (value: boolean) => {
-        this.s.autoTheme = value;
-        this.s.saveSettings();
+      .height(44)
+      .clip(true)
+      .borderRadius(this.tk().chipRadius + 2)
+      .border({
+        width: this.s.theme === spec.id ? 2 : 1,
+        color: this.s.theme === spec.id ? this.p().accent : this.p().line,
       })
+
+      Text(this.s.resolvedLang() === 'en' ? spec.nameEn : spec.nameZh)
+        .fontSize(this.tk().caption)
+        .fontColor(this.s.theme === spec.id ? this.p().accent : this.p().inkSoft)
+        .maxLines(1)
+    }
+    .width('31%')
+    .margin({ right: '3.5%', bottom: 8 })
+    .onClick(() => {
+      this.s.theme = spec.id;
+      this.s.saveSettings();
+    })
+  }
+
+  @Builder
+  themePage() {
+    Column({ space: this.tk().sectionGap }) {
+      this.previewCard()
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('语言', 'Language'),
+            desc: `${t('当前生效：', 'Active: ')}${this.s.resolvedLang() === 'zh' ? '简体中文' : 'English'}`,
+          })
+          Row({ space: 6 }) {
+            McChip({
+              label: t('跟随系统', 'Follow system'),
+              active: this.s.lang === 'system',
+              compactMode: true,
+              onTap: () => {
+                this.s.lang = 'system';
+                this.s.saveSettings();
+                syncMatchReminders();
+              },
+            })
+            McChip({
+              label: t('简体中文', '简体中文'),
+              active: this.s.lang === 'zh',
+              compactMode: true,
+              onTap: () => {
+                this.s.lang = 'zh';
+                this.s.saveSettings();
+                syncMatchReminders();
+              },
+            })
+            McChip({
+              label: 'English',
+              active: this.s.lang === 'en',
+              compactMode: true,
+              onTap: () => {
+                this.s.lang = 'en';
+                this.s.saveSettings();
+                syncMatchReminders();
+              },
+            })
+          }
+          .width('100%')
+        }
+        .width('100%')
+      }
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('外观模式', 'Appearance mode'),
+            desc: t('跟随系统时，任意主题都会切换到对应的浅色/深色变体', 'Follow system switches every theme to its light or dark variant'),
+          })
+          McChoiceRow({
+            items: this.appearanceItems(),
+            selected: this.s.appearanceMode,
+            onPick: (value: string) => {
+              this.s.setAppearanceMode(value);
+            },
+          })
+          McSectionHeader({
+            title: t('配色主题', 'Theme'),
+            desc: t('每套主题均提供浅色与深色配对调色板', 'Every theme ships paired light and dark palettes'),
+          })
+          Flex({ wrap: FlexWrap.Wrap }) {
+            ForEach(themeSpecs(), (spec: ThemeSpec) => {
+              this.themeTile(spec)
+            }, (spec: ThemeSpec) => spec.id)
+          }
+          .width('100%')
+
+          this.swatchCard()
+          this.wallCard()
+        }
+        .width('100%')
+      }
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('强调色', 'Accent colour'),
+            desc: t('可从主题、预设色板、当前主队主色或壁纸取色中选择', 'Choose from theme, presets, home club colour or wallpaper'),
+          })
+          McChoiceRow({
+            items: this.accentItems(),
+            selected: this.s.accentMode,
+            onPick: (value: string) => {
+              this.s.setAccentMode(value);
+            },
+          })
+          Row({ space: 8 }) {
+            Column()
+              .width(24)
+              .height(24)
+              .borderRadius(12)
+              .backgroundColor(this.p().accent)
+              .border({ width: 1, color: this.p().line })
+            Text(`${t('当前强调色', 'Current accent')} ${this.p().accent}`)
+              .fontSize(this.tk().small)
+              .fontColor(this.p().inkSoft)
+              .layoutWeight(1)
+            if (this.s.accentMode === 'club') {
+              Text(this.s.clubColorHex().length > 0 ? this.s.clubColorHex() : t('主队无配色，回退主题色', 'No club colour, theme fallback'))
+                .fontSize(this.tk().caption)
+                .fontColor(this.p().muted)
+            }
+          }
+          .width('100%')
+
+          if (this.s.accentMode === 'preset') {
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(accentPresets(), (preset: McAccentPreset) => {
+                Column() {
+                  Column()
+                    .width(32)
+                    .height(32)
+                    .borderRadius(16)
+                    .backgroundColor(preset.hex)
+                    .border({
+                      width: this.s.accentHex === sanitizeAccentHex(preset.hex) ? 2 : 1,
+                      color: this.s.accentHex === sanitizeAccentHex(preset.hex) ? this.p().ink : this.p().line,
+                    })
+                }
+                .width(44)
+                .height(44)
+                .justifyContent(FlexAlign.Center)
+                .margin({ right: 4, bottom: 6 })
+                .onClick(() => {
+                  this.s.setAccentHex(preset.hex);
+                })
+              }, (preset: McAccentPreset) => preset.hex)
+            }
+            .width('100%')
+          }
+          if (this.s.accentMode === 'wall') {
+            Row({ space: 8 }) {
+              Column()
+                .width(24)
+                .height(24)
+                .borderRadius(12)
+                .backgroundColor(this.s.wallAccent)
+                .border({ width: 1, color: this.p().line })
+              Text(this.s.bgUri.length > 0
+                ? t('将使用壁纸提取的主色', 'Uses the colour extracted from your wallpaper')
+                : t('尚未选择壁纸，回退主题强调色', 'No wallpaper yet, falls back to the theme accent'))
+                .fontSize(this.tk().caption)
+                .fontColor(this.p().muted)
+                .layoutWeight(1)
+            }
+            .width('100%')
+          }
+        }
+        .width('100%')
+      }
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('字号', 'Text size'),
+            desc: t('整页文字等比缩放，立即生效', 'Scales all text in the app instantly'),
+          })
+          Row({ space: 8 }) {
+            this.sizeChip(0.9, t('小', 'Small'))
+            this.sizeChip(1, t('标准', 'Default'))
+            this.sizeChip(1.1, t('大', 'Large'))
+            this.sizeChip(1.2, t('特大', 'Largest'))
+          }
+          .width('100%')
+        }
+        .width('100%')
+      }
     }
     .width('100%')
-    .padding(14)
-    .backgroundColor(this.s.surface())
-    .backgroundEffect(this.s.cardEffect())
-    .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
-    .border({ width: 1, color: this.s.edgeColor() })
   }
 
   @Builder
@@ -447,12 +788,12 @@ export struct SettingsPage {
     Column({ space: 8 }) {
       Row() {
         Text(t('自定义底色', 'Custom background'))
-          .fontSize(12)
+          .fontSize(this.tk().body)
           .fontColor(this.s.theme === 'custom' ? this.p().accent : this.p().ink)
         Blank()
         if (this.s.theme === 'custom') {
           Text(t('使用中', 'Active'))
-            .fontSize(9)
+            .fontSize(this.tk().tiny)
             .fontColor(this.p().accent)
         }
       }
@@ -469,9 +810,9 @@ export struct SettingsPage {
       .width('100%')
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(this.p().cardSoft)
-    .borderRadius(14)
+    .padding(this.tk().cardPadding)
+    .backgroundColor(this.s.surfaceSoft())
+    .borderRadius(this.tk().cardRadius - 4)
   }
 
   @Builder
@@ -502,17 +843,17 @@ export struct SettingsPage {
         .backgroundColor(this.s.wallAccent)
       Column({ space: 2 }) {
         Text(t('壁纸取色', 'Color from wallpaper'))
-          .fontSize(12)
+          .fontSize(this.tk().body)
           .fontColor(this.s.theme === 'wall' ? this.p().accent : this.p().ink)
         Text(t('从壁纸提取主色生成配色', 'Derive the palette from your wallpaper'))
-          .fontSize(9)
+          .fontSize(this.tk().tiny)
           .fontColor(this.p().muted)
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1)
       if (this.s.theme === 'wall') {
         Text(t('使用中', 'Active'))
-          .fontSize(9)
+          .fontSize(this.tk().tiny)
           .fontColor(this.p().accent)
           .padding({ left: 6, right: 6, top: 2, bottom: 2 })
           .backgroundColor(this.p().accentSoft)
@@ -520,14 +861,14 @@ export struct SettingsPage {
       }
       if (this.s.bgUri.length === 0) {
         Text(t('未设壁纸', 'No wallpaper'))
-          .fontSize(9)
+          .fontSize(this.tk().tiny)
           .fontColor(this.p().muted)
       }
     }
     .width('100%')
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-    .borderRadius(12)
-    .backgroundColor(this.p().cardSoft)
+    .borderRadius(this.tk().chipRadius + 2)
+    .backgroundColor(this.s.surfaceSoft())
     .border({
       width: this.s.theme === 'wall' ? 2 : 1,
       color: this.s.theme === 'wall' ? this.p().accent : this.p().line,
@@ -544,341 +885,415 @@ export struct SettingsPage {
   }
 
   @Builder
-  themeCard(key: string, label: string, bg: string, card: string, accent: string) {
+  bgPresetTile(preset: McBgPreset) {
     Column({ space: 6 }) {
-      Stack({ alignContent: Alignment.TopStart }) {
-        Column()
-          .width('100%')
-          .height(44)
-          .backgroundColor(bg)
-        Column()
-          .width('100%')
-          .height(20)
-          .backgroundColor(card)
-          .borderRadius(6)
-          .margin({ top: 8, left: 8, right: 8 })
-        Row({ space: 4 }) {
-          Column()
-            .width(10)
-            .height(10)
-            .borderRadius(5)
-            .backgroundColor(accent)
-          Column()
-            .width(24)
-            .height(4)
-            .borderRadius(2)
-            .backgroundColor(withAlpha(this.s.theme === key ? accent : '#8A9199', 0.5))
-        }
-        .margin({ top: 15, left: 13 })
-      }
-      .width('100%')
-      .height(44)
-      .clip(true)
-      .borderRadius(10)
-      .border({
-        width: this.s.theme === key ? 2 : 1,
-        color: this.s.theme === key ? this.p().accent : this.p().line,
-      })
-
-      Text(label)
-        .fontSize(10)
-        .fontColor(this.s.theme === key ? this.p().accent : this.p().inkSoft)
+      Column()
+        .width('100%')
+        .height(40)
+        .borderRadius(this.tk().chipRadius + 2)
+        .backgroundColor(preset.preview)
+        .linearGradient({
+          angle: preset.angle,
+          colors: preset.kind === 'solid'
+            ? [[preset.colors[0], 0.0], [preset.colors[0], 1.0]]
+            : [[preset.colors[0], 0.0], [preset.colors[Math.min(1, preset.colors.length - 1)], 0.55],
+              [preset.colors[Math.min(2, preset.colors.length - 1)], 1.0]],
+        })
+        .border({
+          width: this.s.bgSource === 'preset' && this.s.bgPreset === preset.id ? 2 : 1,
+          color: this.s.bgSource === 'preset' && this.s.bgPreset === preset.id ? this.p().accent : this.p().line,
+        })
+      Text(this.s.resolvedLang() === 'en' ? preset.nameEn : preset.nameZh)
+        .fontSize(this.tk().tiny)
+        .fontColor(this.s.bgSource === 'preset' && this.s.bgPreset === preset.id ? this.p().accent : this.p().inkSoft)
         .maxLines(1)
     }
-    .layoutWeight(1)
+    .width('31%')
+    .margin({ right: '3.5%', bottom: 8 })
     .onClick(() => {
-      this.s.theme = key;
-      this.s.saveSettings();
+      this.s.setBgPreset(preset.id);
     })
   }
 
   @Builder
   wallpaperPage() {
-    Column({ space: 10 }) {
-      Row({ space: 10 }) {
-        Image($rawfile(this.s.logoPath(this.s.homeId)))
-          .sourceSize({ width: 96, height: 96 })
-          .width(34)
-          .height(34)
-          .objectFit(ImageFit.Contain)
-        Column({ space: 2 }) {
-          Text(this.s.displayName(this.s.homeId))
-            .fontSize(13)
-            .fontColor(this.p().ink)
-          Text(compLabel(this.s.leagueOfHome()))
-            .fontSize(9)
-            .fontColor(this.p().muted)
-        }
-        .alignItems(HorizontalAlign.Start)
-        .layoutWeight(1)
-        Text(t('切换主队', 'Switch'))
-          .fontSize(11)
-          .fontColor(this.p().accent)
-          .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-          .backgroundColor(this.p().accentSoft)
-          .borderRadius(10)
-          .onClick(() => {
-            this.s.teamPicker = true;
-          })
-      }
-      .width('100%')
-
-      Row({ space: 8 }) {
-        McChip({
-          label: this.s.bgUri.length > 0 ? t('更换壁纸', 'Change wallpaper') : t('选择壁纸', 'Pick wallpaper'),
-          active: false,
-          onTap: () => {
-            this.pickBackground();
-          },
-        })
-        if (this.s.bgUri.length > 0) {
-          McChip({
-            label: t('清除壁纸', 'Clear'),
-            active: false,
-            tone: '#C0392B',
-            onTap: () => {
-              this.clearBackground();
-            },
-          })
-        }
-      }
-      .width('100%')
-
-      if (this.s.bgUri.length > 0) {
-        this.sectionTitle(t('壁纸遮罩', 'Wallpaper veil'), t('遮罩越强，文字越清晰，照片越淡', 'Stronger veil = clearer text, softer photo'))
-        Row({ space: 8 }) {
-          Slider({ value: this.s.bgVeilStrength, min: 0, max: 100, step: 2 })
+    Column({ space: this.tk().sectionGap }) {
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          Row({ space: 10 }) {
+            Image($rawfile(this.s.logoPath(this.s.homeId)))
+              .sourceSize({ width: 96, height: 96 })
+              .width(34)
+              .height(34)
+              .objectFit(ImageFit.Contain)
+            Column({ space: 2 }) {
+              Text(this.s.displayName(this.s.homeId))
+                .fontSize(this.tk().body)
+                .fontColor(this.p().ink)
+              Text(compLabel(this.s.leagueOfHome()))
+                .fontSize(this.tk().tiny)
+                .fontColor(this.p().muted)
+            }
+            .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
-            .systemMaterial(this.mat())
-            .selectedColor(this.p().accent)
-            .onChange((value: number) => {
-              this.s.bgVeilStrength = Math.round(value);
-              this.s.saveSettings();
+            Text(t('切换主队', 'Switch'))
+              .fontSize(this.tk().small)
+              .fontColor(this.p().accent)
+              .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+              .backgroundColor(this.p().accentSoft)
+              .borderRadius(this.tk().chipRadius)
+              .onClick(() => {
+                this.s.teamPicker = true;
+              })
+          }
+          .width('100%')
+
+          McSectionHeader({
+            title: t('背景来源', 'Background source'),
+            desc: t('跟随主题、使用预设背景或选择自定义照片', 'Follow theme, use a preset, or pick a custom photo'),
+          })
+          McChoiceRow({
+            items: this.bgSourceItems(),
+            selected: this.s.bgSource,
+            onPick: (value: string) => {
+              this.s.setBgSource(value);
+            },
+          })
+          if (this.s.bgSource === 'preset') {
+            McSectionHeader({
+              title: t('背景预设', 'Background presets'),
+              desc: t('纯色、渐变与纹理三类预设', 'Solid, gradient and patterned presets'),
             })
-          Text(`${this.s.bgVeilStrength}%`)
-            .fontSize(10)
-            .fontColor(this.p().muted)
-            .width(36)
-            .textAlign(TextAlign.End)
-        }
-        .width('100%')
-      }
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(bgPresets(), (preset: McBgPreset) => {
+                this.bgPresetTile(preset)
+              }, (preset: McBgPreset) => preset.id)
+            }
+            .width('100%')
+          }
+          if (this.s.bgSource === 'custom') {
+            Row({ space: 8 }) {
+              McButton({
+                label: this.s.bgUri.length > 0 ? t('更换壁纸', 'Change wallpaper') : t('选择壁纸', 'Pick wallpaper'),
+                kind: 'ghost',
+                btnHeight: this.tk().inputHeight,
+                onTap: () => {
+                  this.pickBackground();
+                },
+              })
+              if (this.s.bgUri.length > 0) {
+                McButton({
+                  label: t('清除壁纸', 'Clear'),
+                  kind: 'danger',
+                  btnHeight: this.tk().inputHeight,
+                  onTap: () => {
+                    this.s.clearBackground();
+                    this.toast(t('已清除自定义壁纸', 'Custom wallpaper cleared'));
+                  },
+                })
+              }
+            }
+            .width('100%')
+            if (this.s.bgUri.length === 0) {
+              Text(t('未选择照片，将自动回退到背景预设', 'No photo selected; falls back to the background preset'))
+                .fontSize(this.tk().tiny)
+                .fontColor(this.p().muted)
+                .width('100%')
+            }
+          }
 
-      this.switchRow(t('光晕', 'Ambient glow'), t('壁纸上叠加柔和圆形光斑；默认关闭以保持画面干净',
-        'Soft colour blobs over the wallpaper; off by default for a clean look'), this.s.glow, (value: boolean) => {
-        this.s.glow = value;
-        this.s.saveSettings();
-      })
-    }
-    .width('100%')
-    .padding(14)
-    .backgroundColor(this.s.surface())
-    .backgroundEffect(this.s.cardEffect())
-    .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
-    .border({ width: 1, color: this.s.edgeColor() })
-  }
-
-  @Builder
-  materialPage() {
-    Column({ space: 10 }) {
-      this.switchRow(t('磨玻璃界面', 'Frosted glass'), '', this.s.frosted, (value: boolean) => {
-        this.s.frosted = value;
-        this.s.saveSettings();
-      })
-      if (this.s.frosted) {
-        Row({ space: 8 }) {
-          McChip({
-            label: t('细腻', 'Fine'),
-            active: this.s.glassStrength > 0 && this.s.glassStrength <= 35,
-            compactMode: true,
-            variant: 'segment',
-            onTap: () => {
-              this.applyStrength(30);
-            },
-          })
-          McChip({
-            label: t('标准', 'Standard'),
-            active: this.s.glassStrength > 35 && this.s.glassStrength <= 75,
-            compactMode: true,
-            variant: 'segment',
-            onTap: () => {
-              this.applyStrength(62);
-            },
-          })
-          McChip({
-            label: t('强烈', 'Intense'),
-            active: this.s.glassStrength > 75,
-            compactMode: true,
-            variant: 'segment',
-            onTap: () => {
-              this.applyStrength(90);
-            },
-          })
-          Blank()
-          Text(`${this.s.glassStrength}%`)
-            .fontSize(10)
-            .fontColor(this.p().muted)
-        }
-        .width('100%')
-
-        Row({ space: 8 }) {
-          Text(t('强度', 'Strength'))
-            .fontSize(11)
-            .fontColor(this.p().inkSoft)
-            .width(40)
-          Slider({ value: this.s.glassStrength, min: 0, max: 100, step: 2 })
-            .layoutWeight(1)
-            .systemMaterial(this.mat())
-            .selectedColor(this.p().accent)
-            .onChange((value: number) => {
-              this.applyStrength(value);
-            })
-        }
-        .width('100%')
-
-        Row({ space: 8 }) {
-          Text(t('渲染路线', 'Render path'))
-            .fontSize(11)
-            .fontColor(this.p().inkSoft)
-            .width(64)
-          McChip({
-            label: t('合成层', 'Layered'),
-            active: this.s.effectMode === 'synthetic',
-            compactMode: true,
-            variant: 'segment',
-            onTap: () => {
-              this.s.effectMode = 'synthetic';
-              this.s.saveSettings();
-            },
-          })
-          McChip({
-            label: t('原生材质', 'Native'),
-            active: this.s.effectMode === 'native',
-            compactMode: true,
-            variant: 'segment',
-            onTap: () => {
-              this.s.effectMode = 'native';
-              this.s.saveSettings();
-            },
-          })
-          Blank()
-        }
-        .width('100%')
-
-        Row({ space: 8 }) {
-          Text(t('卡片透明', 'Card alpha'))
-            .fontSize(11)
-            .fontColor(this.p().inkSoft)
-            .width(64)
-          Slider({ value: this.s.cardOpacity, min: 50, max: 100, step: 2 })
-            .layoutWeight(1)
-            .systemMaterial(this.mat())
-            .selectedColor(this.p().accent)
-            .onChange((value: number) => {
-              this.s.cardOpacity = Math.round(value);
-              this.s.saveSettings();
-            })
-          Text(`${this.s.cardOpacity}%`)
-            .fontSize(9)
-            .fontColor(this.p().muted)
-            .width(34)
-            .textAlign(TextAlign.End)
-        }
-        .width('100%')
-      }
-    }
-    .width('100%')
-    .padding(14)
-    .backgroundColor(this.s.surface())
-    .backgroundEffect(this.s.cardEffect())
-    .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
-    .border({ width: 1, color: this.s.edgeColor() })
-  }
-
-  @Builder
-  immersiveCard() {
-    Column({ space: 10 }) {
-      this.sectionTitle(t('沉浸光感', 'Immersive light'),
-        t('系统级光影材质：底栏与半模态面板自动获得透底折射、边缘高光与光感反馈。',
-          'System light material for dock and sheets: refraction, edge highlight, light feedback.'))
-      Row({ space: 8 }) {
-        Text(t('设备状态', 'Device'))
-          .fontSize(11)
-          .fontColor(this.p().inkSoft)
-          .width(56)
-        Text(this.immersiveDeviceText())
-          .fontSize(10)
-          .fontColor(this.p().ink)
-          .layoutWeight(1)
-          .maxLines(2)
-      }
-      .width('100%')
-      Flex({ wrap: FlexWrap.Wrap }) {
-        ForEach(IMMERSIVE_STYLE_NAMES, (name: string, index: number) => {
-          Column() {
-            McChip({
-              label: t(`${immersiveStyleLabel(index)}`, name),
-              active: this.s.imStyle === index,
-              compactMode: true,
-              variant: 'segment',
-              onTap: () => {
-                this.s.imStyle = index;
+          if (this.s.bgSource !== 'theme') {
+            McSliderRow({
+              label: t('遮罩', 'Veil'),
+              sliderValue: this.s.bgVeilStrength,
+              minValue: 0,
+              maxValue: 100,
+              sliderStep: 2,
+              valueText: `${this.s.bgVeilStrength}%`,
+              onChanged: (value: number) => {
+                this.s.bgVeilStrength = Math.round(value);
                 this.s.saveSettings();
               },
             })
           }
-          .margin({ right: 8, bottom: 8 })
-        }, (name: string) => name)
-      }
-      .width('100%')
-      Text(t('超薄 / 薄 适合悬浮导航；厚 / 超厚 适合弹窗与半模态。',
-        'ULTRA_THIN / THIN for floating navigation; THICK / ULTRA_THICK for dialogs and sheets.'))
-        .fontSize(9)
-        .fontColor(this.p().muted)
+          if (this.s.bgSource === 'theme') {
+            Text(t('跟随主题时使用主题背景与氛围光；在主题页可调整氛围光。',
+              'Theme background follows the selected theme; adjust ambient glow on the theme page.'))
+              .fontSize(this.tk().tiny)
+              .fontColor(this.p().muted)
+              .width('100%')
+          }
+          McSwitchRow({
+            label: t('氛围光', 'Ambient glow'),
+            desc: t('背景上叠加柔和圆形光斑；默认关闭以保持画面干净',
+              'Soft colour blobs over the background; off by default for a clean look'),
+            rowValue: this.s.glow,
+            onChanged: (checked: boolean) => {
+              this.s.glow = checked;
+              this.s.saveSettings();
+            },
+          })
+        }
         .width('100%')
+      }
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('恢复默认外观', 'Reset appearance'),
+            desc: t('仅重置主题、强调色、背景与材质参数，不影响布局、收藏、已读与缓存',
+              'Resets theme, accent, background and material only; layout, saves, read state and cache are kept'),
+          })
+          McButton({
+            label: t('恢复默认外观', 'Reset appearance'),
+            kind: 'ghost',
+            btnHeight: this.tk().inputHeight,
+            onTap: () => {
+              this.getUIContext().showAlertDialog({
+                title: t('恢复默认外观', 'Reset appearance'),
+                message: t('将重置主题、外观模式、强调色、背景、材质、字号、密度与动效偏好。',
+                  'Resets theme, appearance mode, accent, background, material, text size, density and motion preferences.'),
+                buttons: [
+                  {
+                    value: t('取消', 'Cancel'),
+                    action: () => {
+                    },
+                  },
+                  {
+                    value: t('确认', 'Confirm'),
+                    action: () => {
+                      this.s.resetAppearance();
+                      this.toast(t('已恢复默认外观', 'Appearance reset'));
+                    },
+                  },
+                ],
+              });
+            },
+          })
+        }
+        .width('100%')
+      }
     }
     .width('100%')
-    .padding(14)
-    .backgroundColor(this.s.surface())
-    .backgroundEffect(this.s.cardEffect())
-    .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
-    .border({ width: 1, color: this.s.edgeColor() })
+  }
+
+  @Builder
+  materialPage() {
+    Column({ space: this.tk().sectionGap }) {
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({ title: t('毛玻璃与材质', 'Glass & material'), desc: '' })
+          McSwitchRow({
+            label: t('磨玻璃界面', 'Frosted glass'),
+            desc: '',
+            rowValue: this.s.frosted,
+            onChanged: (checked: boolean) => {
+              this.s.frosted = checked;
+              this.s.saveSettings();
+            },
+          })
+          if (this.s.frosted) {
+            Row({ space: 8 }) {
+              McChip({
+                label: t('细腻', 'Fine'),
+                active: this.s.glassStrength > 0 && this.s.glassStrength <= 35,
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.applyStrength(30);
+                },
+              })
+              McChip({
+                label: t('标准', 'Standard'),
+                active: this.s.glassStrength > 35 && this.s.glassStrength <= 75,
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.applyStrength(62);
+                },
+              })
+              McChip({
+                label: t('强烈', 'Intense'),
+                active: this.s.glassStrength > 75,
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.applyStrength(90);
+                },
+              })
+              Blank()
+              Text(`${this.s.glassStrength}%`)
+                .fontSize(this.tk().caption)
+                .fontColor(this.p().muted)
+            }
+            .width('100%')
+
+            McSliderRow({
+              label: t('强度', 'Strength'),
+              sliderValue: this.s.glassStrength,
+              minValue: 0,
+              maxValue: 100,
+              sliderStep: 2,
+              valueText: `${this.s.glassStrength}%`,
+              onChanged: (value: number) => {
+                this.applyStrength(value);
+              },
+            })
+            Row({ space: 8 }) {
+              Text(t('渲染路线', 'Render path'))
+                .fontSize(this.tk().small)
+                .fontColor(this.p().inkSoft)
+                .width(64)
+              McChip({
+                label: t('合成层', 'Layered'),
+                active: this.s.effectMode === 'synthetic',
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.s.effectMode = 'synthetic';
+                  this.s.saveSettings();
+                },
+              })
+              McChip({
+                label: t('原生材质', 'Native'),
+                active: this.s.effectMode === 'native',
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.s.effectMode = 'native';
+                  this.s.saveSettings();
+                },
+              })
+              Blank()
+            }
+            .width('100%')
+            McSliderRow({
+              label: t('卡片透明', 'Card alpha'),
+              sliderValue: this.s.cardOpacity,
+              minValue: 50,
+              maxValue: 100,
+              sliderStep: 2,
+              valueText: `${this.s.cardOpacity}%`,
+              onChanged: (value: number) => {
+                this.s.cardOpacity = Math.round(value);
+                this.s.saveSettings();
+              },
+            })
+          }
+        }
+        .width('100%')
+      }
+
+      McCard() {
+        Column({ space: this.tk().sectionGap }) {
+          McSectionHeader({
+            title: t('界面密度', 'Density'),
+            desc: t('统一调整卡片内边距、列表行高与设置行间距', 'Scales card padding, list row height and setting row spacing'),
+          })
+          McChoiceRow({
+            items: this.densityItems(),
+            selected: this.s.density,
+            onPick: (value: string) => {
+              this.s.setDensity(value);
+            },
+          })
+          McSectionHeader({
+            title: t('读性', 'Readability'),
+            desc: t('行高系数与字号共同作用于正文、标题与辅助文字', 'Line height and text size apply to body, titles and captions'),
+          })
+          McChoiceRow({
+            items: this.lineHeightItems(),
+            selected: this.lineHeightValue(),
+            onPick: (value: string) => {
+              const parsed = Number.parseFloat(value);
+              this.s.setLineHeightScale(Number.isNaN(parsed) ? 1 : parsed);
+            },
+          })
+          McSwitchRow({
+            label: t('减弱动效', 'Reduce motion'),
+            desc: t('减少或跳过页面切换、浮层与装饰动画', 'Shortens or skips page, overlay and decorative animations'),
+            rowValue: this.s.reduceMotion,
+            onChanged: (checked: boolean) => {
+              this.s.setReduceMotion(checked);
+            },
+          })
+          McSwitchRow({
+            label: t('触感反馈', 'Haptic feedback'),
+            desc: t('收藏、切换与确认操作时的震动反馈', 'Vibration feedback on save, switch and confirm actions'),
+            rowValue: this.s.haptic,
+            onChanged: (checked: boolean) => {
+              this.s.setHaptic(checked);
+            },
+          })
+        }
+        .width('100%')
+      }
+    }
+    .width('100%')
+  }
+
+  @Builder
+  immersiveCard() {
+    McCard() {
+      Column({ space: this.tk().sectionGap }) {
+        McSectionHeader({
+          title: t('沉浸光感', 'Immersive light'),
+          desc: t('系统级光影材质：底栏与半模态面板自动获得透底折射、边缘高光与光感反馈。',
+            'System light material for dock and sheets: refraction, edge highlight, light feedback.'),
+        })
+        Row({ space: 8 }) {
+          Text(t('设备状态', 'Device'))
+            .fontSize(this.tk().small)
+            .fontColor(this.p().inkSoft)
+            .width(56)
+          Text(this.immersiveDeviceText())
+            .fontSize(this.tk().caption)
+            .fontColor(this.p().ink)
+            .layoutWeight(1)
+            .maxLines(2)
+        }
+        .width('100%')
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(IMMERSIVE_STYLE_NAMES, (name: string, index: number) => {
+            Column() {
+              McChip({
+                label: t(`${immersiveStyleLabel(index)}`, name),
+                active: this.s.imStyle === index,
+                compactMode: true,
+                variant: 'segment',
+                onTap: () => {
+                  this.s.imStyle = index;
+                  this.s.saveSettings();
+                },
+              })
+            }
+            .margin({ right: 8, bottom: 8 })
+          }, (name: string) => name)
+        }
+        .width('100%')
+        Text(t('超薄 / 薄 适合悬浮导航；厚 / 超厚 适合弹窗与半模态。',
+          'ULTRA_THIN / THIN for floating navigation; THICK / ULTRA_THICK for dialogs and sheets.'))
+          .fontSize(this.tk().tiny)
+          .fontColor(this.p().muted)
+          .width('100%')
+      }
+      .width('100%')
+    }
   }
 
   @Builder
   header() {
-    Row({ space: 8 }) {
-      Row() {
-        Text('‹')
-          .fontSize(22)
-          .fontColor(this.p().ink)
-      }
-      .width(34)
-      .height(34)
-      .justifyContent(FlexAlign.Center)
-      .borderRadius(17)
-      .backgroundColor(withAlpha(this.p().card, 0.5))
-      .onClick(() => {
+    McPageHeader({
+      title: this.pageTitle(),
+      onBack: () => {
         if (this.page === 'root') {
           this.onClose();
         } else {
           this.onBack();
         }
-      })
-      Text(this.pageTitle())
-        .fontSize(17)
-        .fontWeight(FontWeight.Bold)
-        .fontColor(this.p().ink)
-        .layoutWeight(1)
-    }
-    .width('100%')
-    .padding({ bottom: 4 })
+      },
+    })
   }
-
-  @Local lookAt: number = 0;
 
   @Builder
   lookTabs() {
@@ -894,7 +1309,7 @@ export struct SettingsPage {
         },
       })
       McChip({
-        label: t('壁纸与主队', 'Wallpaper'),
+        label: t('背景与主队', 'Background'),
         active: this.lookAt === 1,
         compactMode: true,
         variant: 'segment',
@@ -904,7 +1319,7 @@ export struct SettingsPage {
         },
       })
       McChip({
-        label: t('材质与玻璃', 'Material'),
+        label: t('材质与动效', 'Material'),
         active: this.lookAt === 2,
         compactMode: true,
         variant: 'segment',
@@ -962,7 +1377,7 @@ export struct SettingsPage {
           .height('100%')
 
           Scroll() {
-            Column({ space: 10 }) {
+            Column({ space: this.tk().sectionGap }) {
               this.materialPage()
               this.immersiveCard()
             }
@@ -1005,9 +1420,14 @@ export struct SettingsPage {
         onCacheChanged: () => {
           this.refreshCacheText();
         },
+        onNavigate: (next: string) => {
+          this.onNavigate(next);
+        },
       })
     } else if (this.page === 'names') {
       SettingsNamesPage()
+    } else if (this.page === 'backup') {
+      SettingsBackupPage()
     } else if (this.page === 'about') {
       SettingsAboutPage()
     } else {
@@ -1032,7 +1452,7 @@ export struct SettingsPage {
         .hitTestBehavior(HitTestMode.None)
 
       Scroll() {
-        Column({ space: 10 }) {
+        Column({ space: this.tk().sectionGap }) {
           this.header()
           this.body()
           Blank().height(20)

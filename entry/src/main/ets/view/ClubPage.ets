@@ -2,6 +2,7 @@ import { McHonor } from '../model/Types';
 import { AppStore, store } from '../model/Store';
 import { money, t, teamName } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { scrollBarState } from '../common/Responsive';
 import { ClubHero } from '../view/ClubHero';
 
@@ -12,6 +13,10 @@ export struct ClubPage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private honors(): McHonor[] {
@@ -124,7 +129,7 @@ export struct ClubPage {
           .layoutWeight(1)
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -149,7 +154,7 @@ export struct ClubPage {
           this.infoRow(t('官网', 'Website'), this.s.club(this.s.homeId)?.profile?.website ?? '-')
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -181,7 +186,7 @@ export struct ClubPage {
           }, (item: McHonor, index: number) => `${item.title ?? ''}-${index}`)
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())

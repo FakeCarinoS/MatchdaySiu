@@ -3,6 +3,7 @@ import { McNewsItem } from '../model/Types';
 import { AppStore, store } from '../model/Store';
 import { t } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
@@ -19,6 +20,10 @@ export struct NewsPage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private expanded(): boolean {
@@ -214,7 +219,7 @@ export struct NewsPage {
           if (this.isFav(item)) {
             SymbolGlyph($r('sys.symbol.star_fill'))
               .fontSize(10)
-              .fontColor(['#E0B23C'])
+              .fontColor([this.p().warning])
           }
         }
         .width('100%')
@@ -239,8 +244,8 @@ export struct NewsPage {
       Text(this.isFav(item) ? '★' : '☆')
         .width(32)
         .height(36)
-        .fontSize(15)
-        .fontColor(this.isFav(item) ? '#E0B23C' : this.p().muted)
+        .fontSize(this.tk().sectionTitle)
+        .fontColor(this.isFav(item) ? this.p().warning : this.p().muted)
         .textAlign(TextAlign.Center)
         .accessibilityGroup(true)
         .accessibilityText(this.isFav(item) ? t('取消收藏', 'Remove from saved') : t('收藏动态', 'Save story'))
@@ -296,7 +301,7 @@ export struct NewsPage {
           if (this.s.unreadCount() > 0) {
             Text(`${this.s.unreadCount()} ${t('未读', 'unread')}`)
               .fontSize(9)
-              .fontColor(Color.White)
+              .fontColor(this.p().onAccent)
               .padding({ left: 8, right: 8, top: 2, bottom: 2 })
               .backgroundColor(this.p().accent)
               .borderRadius(10)

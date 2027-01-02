@@ -145,7 +145,7 @@ export struct TeamPicker {
                 if (this.s.homeId === this.s.teamIdOf(team)) {
                   Text(t('当前', 'Current'))
                     .fontSize(10)
-                    .fontColor(Color.White)
+                    .fontColor(this.p().onAccent)
                     .padding({ left: 8, right: 8, top: 2, bottom: 2 })
                     .backgroundColor(this.p().accent)
                     .borderRadius(10)

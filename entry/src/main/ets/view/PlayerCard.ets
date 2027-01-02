@@ -117,7 +117,7 @@ export struct PlayerCard {
   footPill(label: string, active: boolean) {
     Text(label)
       .fontSize(9)
-      .fontColor(active ? Color.White : this.p().muted)
+      .fontColor(active ? this.p().onAccent : this.p().muted)
       .padding({ left: 7, right: 7, top: 3, bottom: 3 })
       .backgroundColor(active ? this.p().accent : this.s.surfaceSoft())
       .borderRadius(8)
@@ -181,7 +181,7 @@ export struct PlayerCard {
         Text(`#${this.player.jersey ?? '—'}`)
           .fontSize(10)
           .fontWeight(FontWeight.Bold)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .padding({ left: 7, right: 7, top: 3, bottom: 3 })
           .backgroundColor(this.p().accent)
           .borderRadius(8)
@@ -229,9 +229,9 @@ export struct PlayerCard {
             Text(`${this.redCards()}`)
               .fontSize(9)
               .fontWeight(FontWeight.Medium)
-              .fontColor(Color.White)
+              .fontColor(this.p().onAccent)
               .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-              .backgroundColor(this.redCards() > 0 ? '#CF3D3D' : withAlpha('#000000', 0.18))
+              .backgroundColor(this.redCards() > 0 ? this.p().danger : this.p().scrim)
               .borderRadius(6)
             Text(t('红', 'R'))
               .fontSize(8.5)
@@ -289,7 +289,7 @@ export struct PlayerCard {
     .backgroundBlurStyle(this.s.cardBlur())
     .borderRadius(14)
     .border({ width: 1, color: this.s.edgeColor() })
-    .shadow({ radius: 18, color: withAlpha('#000000', 0.26), offsetY: 6 })
+    .shadow({ radius: 18, color: this.p().shadow, offsetY: 6 })
     .bindSheet($$this.nameOpen, this.nameSheet(), {
       height: SheetSize.FIT_CONTENT,
       dragBar: true,

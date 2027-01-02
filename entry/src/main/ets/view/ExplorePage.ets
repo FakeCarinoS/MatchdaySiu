@@ -14,6 +14,7 @@ import {
 } from '../model/Types';
 import { compLabel, money, posLabel, t } from '../common/I18n';
 import { McPalette, motionCurve, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { McChip } from '../common/McChip';
 import { nameKey } from '../model/NameCatalog';
 import {
@@ -124,6 +125,10 @@ export struct ExplorePage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   aboutToAppear(): void {
@@ -1805,7 +1810,7 @@ export struct ExplorePage {
           if (item.id === this.s.homeId) {
             Text(t('主队', 'Home'))
               .fontSize(8.5)
-              .fontColor(Color.White)
+              .fontColor(this.p().onAccent)
               .padding({ left: 5, right: 5, top: 1, bottom: 1 })
               .backgroundColor(this.p().accent)
               .borderRadius(6)
@@ -1891,7 +1896,7 @@ export struct ExplorePage {
   searchBox() {
     Row({ space: 6 }) {
       SymbolGlyph($r('sys.symbol.magnifyingglass'))
-        .fontSize(15)
+        .fontSize(this.tk().sectionTitle)
         .fontColor([this.p().muted])
       TextInput({ text: this.query, placeholder: t('搜球员/教练/俱乐部，支持昵称与模糊拼写', 'Search players, coaches, clubs — nicknames & fuzzy') })
         .layoutWeight(1)
@@ -2036,7 +2041,7 @@ export struct ExplorePage {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(withAlpha('#04170F', 0.34))
+        .backgroundColor(this.p().scrim)
         .onClick(() => {
           this.closeRowMenu();
         })
@@ -2232,7 +2237,7 @@ export struct ExplorePage {
         .objectFit(ImageFit.Contain)
       Column({ space: 3 }) {
         Text(this.s.displayName(this.s.homeId))
-          .fontSize(15)
+          .fontSize(this.tk().sectionTitle)
           .fontWeight(FontWeight.Bold)
           .fontColor(this.p().ink)
           .maxLines(1)
@@ -2247,7 +2252,7 @@ export struct ExplorePage {
       .layoutWeight(1)
       Text(t('查看资料', 'View club'))
         .fontSize(11)
-        .fontColor(Color.White)
+        .fontColor(this.p().onAccent)
         .padding({ left: 12, right: 12, top: 6, bottom: 6 })
         .backgroundColor(this.p().accent)
         .borderRadius(12)
@@ -2455,7 +2460,7 @@ export struct ExplorePage {
       Text(this.transferDirectionText(tr))
         .fontSize(9)
         .fontWeight(FontWeight.Medium)
-        .fontColor(tr.direction === 'in' ? Color.White : this.p().inkSoft)
+        .fontColor(tr.direction === 'in' ? this.p().onAccent : this.p().inkSoft)
         .padding({ left: 6, right: 6, top: 2, bottom: 2 })
         .backgroundColor(tr.direction === 'in' ? this.p().accent : this.p().chip)
         .borderRadius(8)
@@ -2612,7 +2617,7 @@ export struct ExplorePage {
   statBox(value: string, label: string) {
     Column({ space: 2 }) {
       Text(value)
-        .fontSize(15)
+        .fontSize(this.tk().sectionTitle)
         .fontWeight(FontWeight.Bold)
         .fontColor(this.p().ink)
         .maxLines(1)
@@ -2709,7 +2714,7 @@ export struct ExplorePage {
           })
         Text(t('保存', 'Save'))
           .fontSize(11)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .padding({ left: 14, right: 14, top: 6, bottom: 6 })
           .backgroundColor(this.p().accent)
           .borderRadius(12)
@@ -2792,7 +2797,7 @@ export struct ExplorePage {
         .layoutWeight(1)
         Column({ space: 2 }) {
           Text(item.value > 0 ? money(item.value) : '—')
-            .fontSize(15)
+            .fontSize(this.tk().sectionTitle)
             .fontWeight(FontWeight.Bold)
             .fontColor(this.p().accent)
           Text(t('身价', 'Market value'))

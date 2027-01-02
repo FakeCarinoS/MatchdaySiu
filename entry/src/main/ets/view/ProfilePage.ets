@@ -4,6 +4,7 @@ import { image } from '@kit.ImageKit';
 import { AppStore, store } from '../model/Store';
 import { McNewsItem, McMatch, McTeamRef } from '../model/Types';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { compLabel, moduleLabel, t } from '../common/I18n';
 import { moduleIcon } from '../common/Icons';
 import { scrollBarState } from '../common/Responsive';
@@ -41,6 +42,10 @@ export struct ProfilePage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   private toast(message: string): void {
@@ -200,6 +205,11 @@ export struct ProfilePage {
       this.syncOverlay();
       return;
     }
+    if (target === 'backup') {
+      this.s.navStack.pushPathByName('backup', '');
+      this.syncOverlay();
+      return;
+    }
     this.s.navStack.pushPathByName(target, '');
     this.syncOverlay();
   }
@@ -252,7 +262,7 @@ export struct ProfilePage {
     .borderRadius(21)
     .backgroundColor(withAlpha(this.p().card, 0.55))
     .backgroundBlurStyle(this.s.cardBlur())
-    .border({ width: 1, color: withAlpha('#FFFFFF', 0.35) })
+    .border({ width: 1, color: withAlpha(this.p().onAccent, 0.35) })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.92 })
     .onClick(() => {
       this.openSettings('root');
@@ -266,7 +276,7 @@ export struct ProfilePage {
         Column() {
           SymbolGlyph($r('sys.symbol.person_fill'))
             .fontSize(size * 0.5)
-            .fontColor([Color.White])
+                .fontColor([this.p().onAccent])
         }
         .width(size)
         .height(size)
@@ -298,7 +308,7 @@ export struct ProfilePage {
     .width(size)
     .height(size)
     .borderRadius(size / 2)
-    .border({ width: 2, color: withAlpha('#FFFFFF', 0.5) })
+    .border({ width: 2, color: withAlpha(this.p().onAccent, 0.5) })
     .clip(true)
   }
 
@@ -374,11 +384,11 @@ export struct ProfilePage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
@@ -460,11 +470,11 @@ export struct ProfilePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
@@ -490,11 +500,11 @@ export struct ProfilePage {
       .width('100%')
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .border({ width: 1, color: this.s.edgeColor() })
     .clickEffect({ level: ClickEffectLevel.LIGHT, scale: 0.99 })
     .accessibilityGroup(true)
@@ -624,11 +634,11 @@ export struct ProfilePage {
       }
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
@@ -659,7 +669,7 @@ export struct ProfilePage {
         .fontColor(this.p().muted)
         .maxLines(1)
       Text('›')
-        .fontSize(15)
+        .fontSize(this.tk().sectionTitle)
         .fontColor(this.p().muted)
     }
     .width('100%')
@@ -677,19 +687,21 @@ export struct ProfilePage {
   @Builder
   menuSection() {
     Column({ space: 2 }) {
-      this.menuRow('settings', t('设置中心', 'Settings'), t('外观 · 通知 · 底栏 · 数据', 'Look · alerts · dock · data'), 'root')
+      this.menuRow('settings', t('设置中心', 'Settings'), t('外观 · 布局 · 通知 · 数据', 'Look · layout · alerts · data'), 'root')
       this.menuRow('stream', t('直播链接', 'Live stream links'),
         `${t('已保存', 'Saved')} ${this.s.streamCount()} ${t('条', '')} · ${t('粘贴或管理', 'paste / manage')}`, 'streams')
       this.menuRow('club', t('主队与背景', 'Club & wallpaper'), t('壁纸、主队、光晕', 'Wallpaper, club, glow'), 'wallpaper')
+      this.menuRow('dock', t('布局与导航', 'Layout & navigation'), t('预设、首页卡片、快捷入口', 'Presets, home cards, shortcuts'), 'dock')
       this.menuRow('teamdata', t('数据与缓存', 'Data & cache'), t('缓存、导出、联网', 'Cache, export, live'), 'data')
       this.menuRow('news', t('通知与提醒', 'Notifications'), t('开赛、比分、免打扰', 'Kickoff, score, quiet'), 'notify')
+      this.menuRow('backup', t('配置备份与恢复', 'Backup & restore'), t('导出或导入可移植设置', 'Export or import portable settings'), 'backup')
     }
     .width('100%')
     .padding({ left: 14, right: 14, top: 6, bottom: 6 })
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
-    .borderRadius(18)
+    .borderRadius(this.tk().cardRadius)
     .border({ width: 1, color: this.s.edgeColor() })
   }
 
@@ -723,7 +735,7 @@ export struct ProfilePage {
           .height(40)
           .fontSize(13)
           .backgroundColor(this.p().accent)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .onClick(() => {
             this.saveNick();
           })
@@ -764,7 +776,7 @@ export struct ProfilePage {
             .height(96)
             .borderRadius(48)
             .objectFit(ImageFit.Cover)
-            .border({ width: 2, color: withAlpha('#FFFFFF', 0.6) })
+            .border({ width: 2, color: withAlpha(this.p().onAccent, 0.6) })
           Text(t('圆形裁剪预览', 'Circular crop preview'))
             .fontSize(9)
             .fontColor(this.p().muted)
@@ -793,7 +805,7 @@ export struct ProfilePage {
             .height(40)
             .fontSize(13)
             .backgroundColor(this.p().accent)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .onClick(() => {
               this.commitAvatar();
             })
@@ -809,7 +821,7 @@ export struct ProfilePage {
             Column() {
               SymbolGlyph($r('sys.symbol.person_fill'))
                 .fontSize(20)
-                .fontColor([Color.White])
+            .fontColor([this.p().onAccent])
             }
             .width(44)
             .height(44)
@@ -821,7 +833,7 @@ export struct ProfilePage {
             })
             .border({
               width: this.s.avatarPreset === preset.key ? 2 : 0,
-              color: withAlpha('#FFFFFF', 0.9),
+              color: withAlpha(this.p().onAccent, 0.9),
             })
             .onClick(() => {
               this.s.avatarPreset = preset.key;
@@ -844,7 +856,7 @@ export struct ProfilePage {
           .backgroundColor(this.p().accentSoft)
           .border({
             width: this.s.avatarUri.length === 0 && this.s.avatarPreset.length === 0 ? 2 : 0,
-            color: withAlpha('#FFFFFF', 0.9),
+            color: withAlpha(this.p().onAccent, 0.9),
           })
           .onClick(() => {
             this.s.avatarPreset = '';
@@ -869,7 +881,7 @@ export struct ProfilePage {
             .height(40)
             .fontSize(12)
             .backgroundColor(this.p().accent)
-            .fontColor(Color.White)
+            .fontColor(this.p().onAccent)
             .onClick(() => {
               this.avatarOpen = false;
             })

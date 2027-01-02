@@ -2,6 +2,7 @@ import { McExplorePlayer, McLeader, McPlayer, McTeamStanding, McTransfer } from 
 import { AppStore, store } from '../model/Store';
 import { compLabel, money, posLabel, t, teamName, transferTypeLabel } from '../common/I18n';
 import { McPalette, withAlpha } from '../common/Theme';
+import { McVisualTokens, visualTokens } from '../common/VisualTokens';
 import { isExpanded, scrollBarState } from '../common/Responsive';
 import { McChip } from '../common/McChip';
 import { ClubHero } from '../view/ClubHero';
@@ -206,7 +207,7 @@ export struct TeamDataPage {
           .height(30)
           .borderRadius(15)
           .fontSize(12)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .backgroundColor(this.p().accent)
           .textAlign(TextAlign.Center)
       }
@@ -317,7 +318,7 @@ export struct TeamDataPage {
       }, (group: string) => group)
     }
     .width('100%')
-    .padding(14)
+    .padding(this.tk().cardPadding)
     .backgroundColor(this.s.surface())
     .backgroundEffect(this.s.cardEffect())
     .backgroundBlurStyle(this.s.cardBlur())
@@ -327,6 +328,10 @@ export struct TeamDataPage {
 
   private p(): McPalette {
     return this.s.themePalette();
+  }
+
+  private tk(): McVisualTokens {
+    return visualTokens(this.s.density, this.s.lineHeightScale, this.s.fontScale);
   }
 
   aboutToAppear(): void {
@@ -505,7 +510,7 @@ export struct TeamDataPage {
           .height(30)
           .borderRadius(15)
           .fontSize(12)
-          .fontColor(Color.White)
+          .fontColor(this.p().onAccent)
           .backgroundColor(tint)
           .textAlign(TextAlign.Center)
       }
@@ -575,7 +580,7 @@ export struct TeamDataPage {
       .layoutWeight(1)
       Text((item.type ?? '').length > 0 ? transferTypeLabel(item.type ?? '') : (incoming ? t('转入', 'In') : t('转出', 'Out')))
         .fontSize(9)
-        .fontColor(incoming ? '#2D7DD2' : this.p().muted)
+        .fontColor(incoming ? this.p().info : this.p().muted)
       if (item.fee !== undefined && item.fee !== null) {
         Text(money(item.fee))
           .fontSize(10)
@@ -614,7 +619,7 @@ export struct TeamDataPage {
         }
         .alignItems(HorizontalAlign.Start)
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -622,7 +627,7 @@ export struct TeamDataPage {
         .border({ width: 1, color: this.s.edgeColor() })
 
         this.standingCard('domestic', t('国内联赛', 'Domestic league'), this.p().accent)
-        this.standingCard('ucl', t('欧冠联赛阶段', 'Champions League'), '#2D7DD2')
+        this.standingCard('ucl', t('欧冠联赛阶段', 'Champions League'), this.p().info)
 
         Column({ space: 8 }) {
           Row() {
@@ -688,7 +693,7 @@ export struct TeamDataPage {
           }, (item: McLeader) => `${this.category}-${item.id ?? ''}`)
         }
         .width('100%')
-        .padding(14)
+        .padding(this.tk().cardPadding)
         .backgroundColor(this.s.surface())
         .backgroundEffect(this.s.cardEffect())
         .backgroundBlurStyle(this.s.cardBlur())
@@ -703,7 +708,7 @@ export struct TeamDataPage {
               Text(`${t('转入', 'Transfers in')} · ${this.transfers('in').length}`)
                 .fontSize(12)
                 .fontWeight(FontWeight.Medium)
-                .fontColor('#2D7DD2')
+                .fontColor(this.p().info)
               Blank()
               if (this.transfers('in').length > 8) {
                 Text(this.showAllIn ? t('收起', 'Less') : t('全部', 'All'))
@@ -722,7 +727,7 @@ export struct TeamDataPage {
             }, (item: McTransfer) => `in-${item.player ?? ''}-${item.other_club ?? ''}`)
           }
           .width(this.colWidth())
-          .padding(14)
+          .padding(this.tk().cardPadding)
           .margin({ top: 4 })
           .backgroundColor(this.s.surface())
           .backgroundEffect(this.s.cardEffect())
@@ -754,7 +759,7 @@ export struct TeamDataPage {
             }, (item: McTransfer) => `out-${item.player ?? ''}-${item.other_club ?? ''}`)
           }
           .width(this.colWidth())
-          .padding(14)
+          .padding(this.tk().cardPadding)
           .margin({ top: 4 })
           .backgroundColor(this.s.surface())
           .backgroundEffect(this.s.cardEffect())

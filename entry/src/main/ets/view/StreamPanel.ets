@@ -260,7 +260,7 @@ export struct StreamImportSheet {
       Column()
         .width('100%')
         .height('100%')
-        .backgroundColor(withAlpha('#04170F', 0.42))
+        .backgroundColor(this.p().scrim)
         .onClick(() => {
           this.dismiss();
         })
@@ -430,7 +430,7 @@ export struct StreamManagerPanel {
         })
       Text(t('删除', 'Delete'))
         .fontSize(10)
-        .fontColor('#C0392B')
+        .fontColor(this.p().danger)
         .padding({ left: 6, right: 6, top: 5, bottom: 5 })
         .onClick(() => {
           this.s.removeStream(row.matchId);
@@ -494,7 +494,7 @@ export struct StreamManagerPanel {
       if (this.error.length > 0) {
         Text(this.error)
           .fontSize(10)
-          .fontColor('#C0392B')
+          .fontColor(this.p().danger)
           .width('100%')
       }
       Row() {
