@@ -182,6 +182,7 @@ export struct ProfilePage {
   }
 
   private popOne(): void {
+    this.s.flushPendingSettings();
     this.s.navStack.pop();
     this.syncOverlay();
   }

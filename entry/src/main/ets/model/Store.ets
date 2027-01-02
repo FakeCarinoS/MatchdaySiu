@@ -54,6 +54,7 @@ import {
   surfaceStrengthRatio,
 } from '../common/SurfaceEngine';
 import { setHapticEnabled, setReduceMotion } from '../common/MotionPrefs';
+import { McBgResolution, resolveBackground } from '../common/Backgrounds';
 import { McSearchResult, sanitizeBgPresetValue, sanitizeBgSourceValue, sanitizeDensityValue, sanitizeLineHeightValue, searchSettingDefs } from './SettingSchema';
 import {
   McClubFile,
@@ -175,6 +176,12 @@ export class AppStore implements McResetTarget {
   @Trace systemDark: boolean = false;
   lastScroll: number = 0;
   scrollTimer: number = -1;
+  private lazySaveTimer: number = -1;
+  private bgAvailUri: string = '';
+  private bgAvailValue: boolean = false;
+  private bgAvailChecked: boolean = false;
+  private bgResCache: McBgResolution | undefined = undefined;
+  private bgResKey: string = '';
   @Trace netRefresh: boolean = true;
   @Trace refreshMinutes: number = 10;
   @Trace proxy: string = '';
@@ -993,6 +1000,7 @@ export class AppStore implements McResetTarget {
   private standingsVersion: number = 0;
   private matchVersion: number = 0;
   private colorModeApplied: number = -1;
+  private fontScaleApplied: number = -1;
 
   resolvedDark(): boolean {
     return resolveThemeMode(this.appearanceMode, this.systemDark) === 'dark';
@@ -1007,7 +1015,8 @@ export class AppStore implements McResetTarget {
   }
 
   private paletteCacheKey(): string {
-    return `${this.theme}|${this.appearanceMode}|${this.systemDark}|${this.customBg}|${this.wallAccent}|${this.accentMode}|${this.accentHex}|${this.clubColorHex()}`;
+    const club = this.accentMode === 'club' ? this.clubColorHex() : '';
+    return `${this.theme}|${this.appearanceMode}|${this.systemDark}|${this.customBg}|${this.wallAccent}|${this.accentMode}|${this.accentHex}|${club}`;
   }
 
   invalidatePalette(): void {
@@ -2136,8 +2145,36 @@ export class AppStore implements McResetTarget {
   }
 
   saveSettings(): void {
+    this.cancelLazySave();
     this.applyColorMode();
     this.flushSettings();
+  }
+
+  saveSettingsLazy(): void {
+    this.applyColorMode();
+    if (this.lazySaveTimer !== -1) {
+      clearTimeout(this.lazySaveTimer);
+    }
+    this.lazySaveTimer = setTimeout(() => {
+      this.lazySaveTimer = -1;
+      this.flushSettings();
+    }, 160);
+  }
+
+  flushPendingSettings(): void {
+    if (this.lazySaveTimer !== -1) {
+      clearTimeout(this.lazySaveTimer);
+      this.lazySaveTimer = -1;
+      this.applyColorMode();
+      this.flushSettings();
+    }
+  }
+
+  private cancelLazySave(): void {
+    if (this.lazySaveTimer !== -1) {
+      clearTimeout(this.lazySaveTimer);
+      this.lazySaveTimer = -1;
+    }
   }
 
   saveSettingsNow(): void {
@@ -2201,8 +2238,12 @@ export class AppStore implements McResetTarget {
       return;
     }
     const scale = Number.isNaN(this.fontScale) ? 1 : Math.min(1.2, Math.max(0.9, this.fontScale));
+    if (scale === this.fontScaleApplied) {
+      return;
+    }
     try {
       this.ctx.getApplicationContext().setFontSizeScale(scale);
+      this.fontScaleApplied = scale;
     } catch (error) {
       hilog.warn(0x0001, 'Store', 'setFontSizeScale failed');
     }
@@ -2853,6 +2894,9 @@ export class AppStore implements McResetTarget {
 
   setBackground(uri: string): void {
     this.bgUri = uri;
+    this.bgAvailChecked = false;
+    this.bgResCache = undefined;
+    this.bgResKey = '';
     if (this.theme === 'wall') {
       this.refreshWallAccent(uri);
     }
@@ -2864,12 +2908,31 @@ export class AppStore implements McResetTarget {
     if (this.bgUri.length === 0) {
       return false;
     }
-    const path = this.bgUri.replace('file://', '');
-    try {
-      return fileIo.accessSync(path);
-    } catch (error) {
-      return false;
+    if (this.bgAvailChecked && this.bgAvailUri === this.bgUri) {
+      return this.bgAvailValue;
     }
+    const path = this.bgUri.replace('file://', '');
+    let available = false;
+    try {
+      available = fileIo.accessSync(path);
+    } catch (error) {
+      available = false;
+    }
+    this.bgAvailChecked = true;
+    this.bgAvailUri = this.bgUri;
+    this.bgAvailValue = available;
+    return available;
+  }
+
+  bgResolution(): McBgResolution {
+    const available = this.bgFileAvailable();
+    const key = `${this.bgSource}|${this.bgPreset}|${this.bgUri}|${available ? '1' : '0'}`;
+    if (this.bgResCache !== undefined && this.bgResKey === key) {
+      return this.bgResCache;
+    }
+    this.bgResCache = resolveBackground(this.bgSource, this.bgPreset, this.bgUri, available);
+    this.bgResKey = key;
+    return this.bgResCache;
   }
 
   clearBackground(): void {
@@ -2885,6 +2948,9 @@ export class AppStore implements McResetTarget {
       }
     }
     this.bgUri = '';
+    this.bgAvailChecked = false;
+    this.bgResCache = undefined;
+    this.bgResKey = '';
     if (this.bgSource === 'custom') {
       this.bgSource = 'preset';
     }

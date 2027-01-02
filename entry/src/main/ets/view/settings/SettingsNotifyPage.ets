@@ -102,7 +102,7 @@ export struct SettingsNotifyPage {
             valueText: `${this.s.quietStart}:00`,
             onChanged: (value: number) => {
               this.s.quietStart = Math.round(value);
-              this.s.saveSettings();
+              this.s.saveSettingsLazy();
             },
           })
           McSliderRow({
@@ -114,7 +114,7 @@ export struct SettingsNotifyPage {
             valueText: `${this.s.quietEnd}:00`,
             onChanged: (value: number) => {
               this.s.quietEnd = Math.round(value);
-              this.s.saveSettings();
+              this.s.saveSettingsLazy();
             },
           })
         }

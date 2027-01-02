@@ -50,7 +50,7 @@ export struct SettingsLivePage {
             valueText: `${this.s.refreshMinutes}${t(' 分钟', ' min')}`,
             onChanged: (value: number) => {
               this.s.refreshMinutes = Math.round(value);
-              this.s.saveSettings();
+              this.s.saveSettingsLazy();
             },
           })
           McSectionHeader({
@@ -92,7 +92,7 @@ export struct SettingsLivePage {
               hint: 'https://your-mirror.example.com',
               onChanged: (value: string) => {
                 this.s.mirror = value;
-                this.s.saveSettings();
+                this.s.saveSettingsLazy();
               },
             })
           }
@@ -100,10 +100,10 @@ export struct SettingsLivePage {
             label: t('代理地址', 'Proxy'),
             inputValue: this.s.proxy,
             hint: t('可选，如 http://127.0.0.1:7890', 'Optional, e.g. http://127.0.0.1:7890'),
-            onChanged: (value: string) => {
-              this.s.proxy = value;
-              this.s.saveSettings();
-            },
+              onChanged: (value: string) => {
+                this.s.proxy = value;
+                this.s.saveSettingsLazy();
+              },
           })
           Row({ space: 8 }) {
             McButton({

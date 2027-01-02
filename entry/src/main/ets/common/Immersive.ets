@@ -42,18 +42,29 @@ export function immersiveStyleOf(level: number): uiMaterial.ImmersiveStyle {
   return uiMaterial.ImmersiveStyle.REGULAR;
 }
 
+const materialCache: Array<uiMaterial.ImmersiveMaterial | undefined> = [];
+
 export function immersiveMaterial(level: number, interactive: boolean, lightFeedback: boolean): uiMaterial.ImmersiveMaterial {
+  const idx = Math.min(4, Math.max(0, Math.round(level))) + (interactive ? 5 : 0) + (lightFeedback ? 10 : 0);
+  const cached = materialCache[idx];
+  if (cached !== undefined) {
+    return cached;
+  }
+  let material: uiMaterial.ImmersiveMaterial;
   if (lightFeedback) {
-    return new uiMaterial.ImmersiveMaterial({
+    material = new uiMaterial.ImmersiveMaterial({
       style: immersiveStyleOf(level),
       interactive: interactive,
       lightEffect: {},
     });
+  } else {
+    material = new uiMaterial.ImmersiveMaterial({
+      style: immersiveStyleOf(level),
+      interactive: interactive,
+    });
   }
-  return new uiMaterial.ImmersiveMaterial({
-    style: immersiveStyleOf(level),
-    interactive: interactive,
-  });
+  materialCache[idx] = material;
+  return material;
 }
 
 export function immersiveSupported(): boolean {

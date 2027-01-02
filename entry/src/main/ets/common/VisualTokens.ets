@@ -117,11 +117,22 @@ function scaled(base: number, factor: number): number {
   return Math.round(base * factor * 10) / 10;
 }
 
+let cachedTokens: McVisualTokens | undefined = undefined;
+let cachedDensity: string = '';
+let cachedLineHeight: number = -1;
+let cachedFontScale: number = -1;
+
 export function visualTokens(density: string, lineHeightScale: number, fontScale: number): McVisualTokens {
   const spec = densitySpec(density);
   const scale = sanitizeFontScale(fontScale);
   const lh = normalizeLineHeight(lineHeightScale);
-  return {
+  if (cachedTokens !== undefined && cachedDensity === spec.id && cachedLineHeight === lh && cachedFontScale === scale) {
+    return cachedTokens;
+  }
+  cachedDensity = spec.id;
+  cachedLineHeight = lh;
+  cachedFontScale = scale;
+  cachedTokens = {
     density: spec.id,
     cardPadding: spec.cardPadding,
     sectionGap: spec.sectionGap,
@@ -142,6 +153,7 @@ export function visualTokens(density: string, lineHeightScale: number, fontScale
     caption: scaled(10, scale),
     tiny: scaled(9, scale),
   };
+  return cachedTokens;
 }
 
 export function fontSizeOf(base: number, fontScale: number): number {

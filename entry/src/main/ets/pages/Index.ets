@@ -5,7 +5,7 @@ import { MODULES } from '../model/StoreConfig';
 import { compLabel, moduleLabel, moduleShort, t } from '../common/I18n';
 import { APP_VERSION } from '../common/AppInfo';
 import { McPalette, withAlpha, MOTION_FAST, pageSwap, blobSecond, blobThird } from '../common/Theme';
-import { McBgResolution, resolveBackground } from '../common/Backgrounds';
+import { McBgResolution } from '../common/Backgrounds';
 import { CONTENT_MAX, LAYOUT_COMPACT, isExpanded, isRail, layoutOf, railWidth } from '../common/Responsive';
 import { McMetrics, applyImmersive, watchWindow } from '../common/Window';
 
@@ -50,7 +50,7 @@ struct Index {
 
   onPageHide(): void {
     stopLiveCenter();
-    this.s.saveSettingsNow();
+    this.s.flushPendingSettings();
   }
 
   onPageShow(): void {
@@ -214,7 +214,7 @@ struct Index {
 
   aboutToDisappear(): void {
     stopLiveCenter();
-    this.s.saveSettingsNow();
+    this.s.flushPendingSettings();
     if (this.listenerMd !== undefined) {
       this.listenerMd.off('change');
     }
@@ -488,7 +488,7 @@ struct Index {
   }
 
   private bgResolved(): McBgResolution {
-    return resolveBackground(this.s.bgSource, this.s.bgPreset, this.s.bgUri, this.s.bgFileAvailable());
+    return this.s.bgResolution();
   }
 
   private presetColor(index: number): string {

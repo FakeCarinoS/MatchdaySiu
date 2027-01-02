@@ -54,6 +54,7 @@ export struct SettingsPage {
   @Local s: AppStore = store();
   @Local totalText: string = '';
   @Local query: string = '';
+  @Local searchHits: McSearchResult[] = [];
   @Local lookAt: number = 0;
 
   private p(): McPalette {
@@ -81,6 +82,10 @@ export struct SettingsPage {
       return t('已支持 · 中算力设备', 'Supported · mid compute');
     }
     return t('已支持 · 低算力设备（材质降级为纯色）', 'Supported · low compute (solid fallback)');
+  }
+
+  aboutToDisappear(): void {
+    this.s.flushPendingSettings();
   }
 
   aboutToAppear(): void {
@@ -119,7 +124,12 @@ export struct SettingsPage {
     const v = Math.round(value);
     this.s.glassStrength = v;
     this.s.glass = v <= 35 ? 1 : (v <= 75 ? 2 : 3);
-    this.s.saveSettings();
+    this.s.saveSettingsLazy();
+  }
+
+  private runSearch(value: string): void {
+    this.query = value;
+    this.searchHits = value.trim().length > 0 ? this.s.searchSettings(value) : [];
   }
 
   private pageTitle(): string {
@@ -323,17 +333,17 @@ export struct SettingsPage {
   searchResults() {
     McCard() {
       Column({ space: 2 }) {
-        if (this.s.searchSettings(this.query).length === 0) {
+        if (this.searchHits.length === 0) {
           McEmptyState({
             title: t('没有找到匹配的设置项', 'No matching settings'),
             desc: t('试试搜索“深色”“密度”“导航”“备份”等关键词', 'Try keywords like dark, density, navigation or backup'),
           })
         } else {
-          Text(`${t('找到', 'Found')} ${this.s.searchSettings(this.query).length} ${t('项', 'items')}`)
+          Text(`${t('找到', 'Found')} ${this.searchHits.length} ${t('项', 'items')}`)
             .fontSize(this.tk().caption)
             .fontColor(this.p().muted)
             .width('100%')
-          ForEach(this.s.searchSettings(this.query), (result: McSearchResult) => {
+          ForEach(this.searchHits, (result: McSearchResult) => {
             this.searchRow(result)
           }, (result: McSearchResult) => `${result.key}-${result.title}`)
         }
@@ -353,7 +363,7 @@ export struct SettingsPage {
           .backgroundColor(this.s.surfaceSoft())
           .borderRadius(this.tk().chipRadius)
           .onChange((value: string) => {
-            this.query = value;
+            this.runSearch(value);
           })
         if (this.query.length > 0) {
           Text(t('清除', 'Clear'))
@@ -361,7 +371,7 @@ export struct SettingsPage {
             .fontColor(this.p().accent)
             .padding({ left: 8, right: 8, top: 6, bottom: 6 })
             .onClick(() => {
-              this.query = '';
+              this.runSearch('');
             })
         }
       }
@@ -1012,7 +1022,7 @@ export struct SettingsPage {
               valueText: `${this.s.bgVeilStrength}%`,
               onChanged: (value: number) => {
                 this.s.bgVeilStrength = Math.round(value);
-                this.s.saveSettings();
+                this.s.saveSettingsLazy();
               },
             })
           }
@@ -1176,7 +1186,7 @@ export struct SettingsPage {
               valueText: `${this.s.cardOpacity}%`,
               onChanged: (value: number) => {
                 this.s.cardOpacity = Math.round(value);
-                this.s.saveSettings();
+                this.s.saveSettingsLazy();
               },
             })
           }

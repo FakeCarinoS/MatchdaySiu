@@ -23,22 +23,17 @@ import { DataStatusBar } from '../common/DataStatusBar';
 import { askExportScope, exportHomeIcs } from '../service/IcsExport';
 import { refreshEverything } from '../service/RefreshAll';
 import { confirmFeedback, tapFeedback } from '../common/Haptic';
+import { McCountdown } from '../common/McCountdown';
 
 @ComponentV2
 export struct HomePage {
   @Local s: AppStore = store();
   @Local edit: boolean = false;
-  @Local cdText: string = '';
   @Local pulling: boolean = false;
-  private timer: number = -1;
   private scroller: Scroller = new Scroller();
   private lastDragStep: number = 0;
 
   aboutToAppear(): void {
-    this.tick();
-    this.timer = setInterval(() => {
-      this.tick();
-    }, 1000);
     if (this.s.homeScroll > 0) {
       setTimeout(() => {
         this.scroller.scrollTo({ xOffset: 0, yOffset: this.s.homeScroll });
@@ -68,13 +63,6 @@ export struct HomePage {
     this.s.quickReset();
     confirmFeedback();
     this.getUIContext().getPromptAction().showToast({ message: t('已恢复默认布局', 'Default layout restored') });
-  }
-
-  aboutToDisappear(): void {
-    if (this.timer >= 0) {
-      clearInterval(this.timer);
-      this.timer = -1;
-    }
   }
 
   private p(): McPalette {
@@ -150,34 +138,6 @@ export struct HomePage {
     this.getUIContext().getPromptAction().showToast({ message: message });
   }
 
-  private tick(): void {
-    const m = this.s.homeUpcoming();
-    if (m === undefined) {
-      this.cdText = '';
-      return;
-    }
-    const start = Date.parse(m.start_utc ?? '');
-    if (Number.isNaN(start)) {
-      this.cdText = t('时间待确认', 'TBD');
-      return;
-    }
-    const diff = start - Date.now();
-    if (diff <= 0) {
-      this.cdText = t('即将开始', 'Starting');
-      return;
-    }
-    const minutes = Math.floor(diff / 60000);
-    const days = Math.floor(minutes / 1440);
-    const hours = Math.floor((minutes % 1440) / 60);
-    if (days >= 1) {
-      this.cdText = `${days}${t(' 天 ', 'd ')}${hours}${t(' 小时', 'h')}`;
-      return;
-    }
-    const mins = minutes % 60;
-    const secs = Math.floor((diff % 60000) / 1000);
-    this.cdText = `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  }
-
   private primaryMatch(): McMatch | undefined {
     const detail = this.s.liveCenterDetail;
     if (detail !== undefined && detail.state !== 'pre') {
@@ -231,7 +191,7 @@ export struct HomePage {
       }
       return detail.detail.length > 0 ? detail.detail : t('比赛中', 'LIVE');
     }
-    return this.cdText;
+    return t('即将开始', 'Starting');
   }
 
   private scoreText(): string {
@@ -486,14 +446,18 @@ export struct HomePage {
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
 
-          Text(this.nextCardPill())
-            .fontSize(12)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.p().onAccent)
-            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-            .backgroundColor(this.liveDetail() !== undefined && this.liveDetail()?.state === 'post'
-              ? withAlpha(this.p().ink, 0.72) : this.p().accent)
-            .borderRadius(10)
+          if (this.liveDetail() !== undefined) {
+            Text(this.nextCardPill())
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.p().onAccent)
+              .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+              .backgroundColor(this.liveDetail()?.state === 'post'
+                ? withAlpha(this.p().ink, 0.72) : this.p().accent)
+              .borderRadius(10)
+          } else {
+            McCountdown({ startUtc: this.primaryMatch()?.start_utc ?? '' })
+          }
         }
         .width('100%')
 
