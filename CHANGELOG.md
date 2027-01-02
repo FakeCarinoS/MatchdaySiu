@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
 ### Fixed
 
 - 真机卡顿修复（替换 v0.2.0 构建）：将首页每秒倒计时移入独立 `McCountdown` 组件，避免 `HomePage` 每秒整页重建；设置滑块与输入框改用 160ms 合并写入并在离页/退后台时补 flush，避免连续同步写盘；缓存背景文件可用性与分辨率、`VisualTokens`、`ImmersiveMaterial` 与 `themePalette` 关键路径，避免重复同步文件检查与对象分配；`applyFontScale` 与设置搜索增加幂等/结果缓存，降低启动与设置页重复刷新开销。v0.2.0 因上述性能问题已在 GitHub 下架并由 v0.2.1 替换。
