@@ -7,7 +7,7 @@
 [![Language](https://img.shields.io/badge/Language-ArkTS-blue)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![UI](https://img.shields.io/badge/UI-ArkUI-green)](https://github.com/FakeCarinoS/MatchdaySiu)
 [![API](https://img.shields.io/badge/API-26-informational)](https://github.com/FakeCarinoS/MatchdaySiu)
-[![Version](https://img.shields.io/badge/Version-0.1.6-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
+[![Version](https://img.shields.io/badge/Version-0.2.0-blue)](https://github.com/FakeCarinoS/MatchdaySiu/releases)
 [![License](https://img.shields.io/badge/License-Apache%202.0-lightgrey)](LICENSE)
 
 A native HarmonyOS (ArkTS + ArkUI) app for football fixtures, standings and your favourite club's hub. It is ported from the author's Rust + egui desktop app `rust-app`. It bundles the full season snapshot of Europe's top five leagues, the EFL Championship and the Champions League, works fully offline, refreshes live data from ESPN (including a live match centre), supports daily snapshot updates, match weather, EUR/CNY reference rates, player radar/career insights, and exports fixtures to an `.ics` calendar.
@@ -154,7 +154,7 @@ harmony-app/
 
 ### Download a build
 
-The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provides a debug-signed HAP (`MatchdaySiu-v0.1.6-debug.hap`) for quick testing only. For official distribution, rebuild in DevEco Studio with your own signing configuration.
+The [Releases](https://github.com/FakeCarinoS/MatchdaySiu/releases) page provides a debug-signed HAP (`MatchdaySiu-v0.2.0-debug.hap`) for quick testing only. For official distribution, rebuild in DevEco Studio with your own signing configuration.
 
 ## Permissions
 

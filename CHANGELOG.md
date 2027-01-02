@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
 ### Added
 
 - 主题与设计系统升级：`Theme.ets` 为五套内置主题提供浅/深配对 `ThemeSpec` 与 `appearanceMode`（跟随系统/浅色/深色）解析；新增 `VisualTokens`（三档密度、字号与行高系数）、`SurfaceEngine`（纯函数表面/边缘/模糊/遮罩计算）、`Backgrounds`（纯色/渐变/纹理预设与自定义照片回退）、`MotionPrefs`（减弱动效/触感偏好）与共享 UI 原语 `McCard`/`McSettingRows`。
